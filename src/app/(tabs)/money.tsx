@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Alert, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { Alert, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { AppText, Button, Card, QueryState, Screen } from '@/components/ui';
 import { Radius, Spacing } from '@/constants/theme';
@@ -12,6 +12,11 @@ const KINDS: { value: MoneyKind; label: string }[] = [
   { value: 'job', label: 'เงินเดือน' },
   { value: 'nw', label: 'ยอดเงินเก็บ' },
 ];
+function notify(title: string, message: string) {
+  if (Platform.OS === 'web') window.alert(`${title}\n${message}`);
+  else Alert.alert(title, message);
+}
+
 const kindLabel = (k: MoneyKind) => KINDS.find((x) => x.value === k)?.label ?? k;
 
 export default function MoneyScreen() {
@@ -37,12 +42,17 @@ export default function MoneyScreen() {
           setAmount('');
           setNote('');
         },
-        onError: (e) => Alert.alert('บันทึกไม่สำเร็จ', e.message),
+        onError: (e) => notify('บันทึกไม่สำเร็จ', e.message),
       },
     );
   }
 
   function confirmDelete(id: string, label: string) {
+    // Alert ของ React Native ไม่ทำงานบนเว็บ
+    if (Platform.OS === 'web') {
+      if (window.confirm(`ลบรายการนี้?\n${label}`)) del.mutate(id);
+      return;
+    }
     Alert.alert('ลบรายการนี้?', label, [
       { text: 'ยกเลิก', style: 'cancel' },
       { text: 'ลบ', style: 'destructive', onPress: () => del.mutate(id) },
@@ -83,7 +93,7 @@ export default function MoneyScreen() {
           />
           <View style={{ flexDirection: 'row', gap: Spacing.md }}>
             <TextInput
-              style={[input, { flex: 1 }]}
+              style={[input, { flex: 1, minWidth: 0 }]}
               placeholder="YYYY-MM-DD"
               placeholderTextColor={c.textSecondary}
               value={day}
@@ -91,7 +101,7 @@ export default function MoneyScreen() {
               autoCorrect={false}
             />
             <TextInput
-              style={[input, { flex: 1.4 }]}
+              style={[input, { flex: 1.4, minWidth: 0 }]}
               placeholder="โน้ต"
               placeholderTextColor={c.textSecondary}
               maxLength={120}

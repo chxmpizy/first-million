@@ -1,4 +1,5 @@
 -- First Million: ตารางทั้งหมดผูกกับผู้ใช้ที่ล็อกอิน (auth.uid())
+-- รันซ้ำได้ ไม่ error
 -- Row Level Security เปิดทุกตาราง: แต่ละคนเห็นและแก้ได้แค่ข้อมูลของตัวเอง
 
 -- งานที่ติ๊กใน 12 สัปดาห์ และเป้าย่อยที่ติ๊กเอง
@@ -43,11 +44,15 @@ alter table public.habit_logs enable row level security;
 alter table public.money_entries enable row level security;
 alter table public.settings enable row level security;
 
+drop policy if exists "own checks" on public.checks;
 create policy "own checks" on public.checks for all to authenticated
   using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
+drop policy if exists "own habit logs" on public.habit_logs;
 create policy "own habit logs" on public.habit_logs for all to authenticated
   using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
+drop policy if exists "own money" on public.money_entries;
 create policy "own money" on public.money_entries for all to authenticated
   using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
+drop policy if exists "own settings" on public.settings;
 create policy "own settings" on public.settings for all to authenticated
   using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));

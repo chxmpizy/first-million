@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Alert, StyleSheet, TextInput, View } from 'react-native';
+import { Alert, Platform, StyleSheet, TextInput, View } from 'react-native';
 
 import { AppText, Button, Card, Screen } from '@/components/ui';
 import { Radius, Spacing } from '@/constants/theme';
@@ -51,7 +51,7 @@ export default function PlanScreen() {
         <AppText variant="caption">วันเกิดครบ 24 ปี (เส้นชัย)</AppText>
         <View style={{ flexDirection: 'row', gap: Spacing.md, marginTop: Spacing.sm }}>
           <TextInput
-            style={[styles.input, { flex: 1, borderColor: c.border, color: c.text, backgroundColor: c.background }]}
+            style={[styles.input, { flex: 1, minWidth: 0, borderColor: c.border, color: c.text, backgroundColor: c.background }]}
             value={deadline}
             onChangeText={setDeadline}
             placeholder="YYYY-MM-DD"
@@ -62,7 +62,12 @@ export default function PlanScreen() {
             label="บันทึก"
             loading={save.isPending}
             disabled={!isValidDay(deadline) || deadline === settings.data?.deadline}
-            onPress={() => save.mutate(deadline, { onError: (e) => Alert.alert('บันทึกไม่สำเร็จ', e.message) })}
+            onPress={() =>
+              save.mutate(deadline, {
+                onError: (e) =>
+                  Platform.OS === 'web' ? window.alert(`บันทึกไม่สำเร็จ\n${e.message}`) : Alert.alert('บันทึกไม่สำเร็จ', e.message),
+              })
+            }
           />
         </View>
         <View style={{ marginTop: Spacing.lg }}>

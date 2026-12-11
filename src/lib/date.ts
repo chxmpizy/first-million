@@ -21,8 +21,10 @@ export function isValidDay(s: string): boolean {
   return toDay(parseDay(s)) === s;
 }
 
+/** จำนวนวันตามปฏิทินจาก a ถึง b (ไม่สนเวลาในวัน: 23:59 ของวันนี้ยังนับเป็นวันนี้) */
 export function daysBetween(a: Date, b: Date): number {
-  return Math.round((b.getTime() - a.getTime()) / 86_400_000);
+  const day = (d: Date) => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate());
+  return Math.round((day(b) - day(a)) / 86_400_000);
 }
 
 export const thaiShort = (d: Date) =>

@@ -2,6 +2,7 @@ import * as Haptics from 'expo-haptics';
 import type { ReactNode } from 'react';
 import {
   ActivityIndicator,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -52,7 +53,8 @@ export function Screen({
     <ScrollView
       style={{ flex: 1, backgroundColor: c.background }}
       contentContainerStyle={{
-        paddingTop: insets.top + Spacing.lg,
+        // บนเว็บ แถบแท็บลอยอยู่ด้านบน จึงเว้นที่ให้
+        paddingTop: insets.top + Spacing.lg + (Platform.OS === 'web' ? 64 : 0),
         paddingBottom: insets.bottom + BottomTabInset + Spacing.xl,
         paddingHorizontal: Spacing.lg,
       }}>
@@ -224,7 +226,7 @@ const styles = StyleSheet.create({
   card: { borderRadius: Radius.lg, padding: Spacing.lg, borderWidth: StyleSheet.hairlineWidth, marginBottom: Spacing.lg },
   row: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.md, paddingVertical: Spacing.md },
   box: { width: 24, height: 24, borderRadius: 7, borderWidth: 2, alignItems: 'center', justifyContent: 'center', marginTop: 1 },
-  leading: { width: 56, fontWeight: '600', fontVariant: ['tabular-nums'] },
+  leading: { width: 64, fontWeight: '600', fontVariant: ['tabular-nums'] },
   button: { minHeight: 48, borderRadius: Radius.md, alignItems: 'center', justifyContent: 'center', paddingHorizontal: Spacing.lg },
   buttonText: { fontSize: 16, fontWeight: '600' },
 });
