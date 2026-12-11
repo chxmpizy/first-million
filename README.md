@@ -1,56 +1,90 @@
-# Welcome to your Expo app 👋
+# First Million
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+แอปติดตามแผน "ล้านแรกก่อน 24" สำหรับใช้คนเดียว ข้อมูลเก็บบน Supabase ทำให้เปิดจากเครื่องไหนก็เห็นข้อมูลชุดเดียวกัน
 
-## Get started
+- **วันนี้:** เช็กลิสต์กิจวัตร 9 ข้อ, จำนวนวันที่ทำติดกัน และตารางย้อนหลัง 21 วัน
+- **สัปดาห์:** แผน 12 สัปดาห์แรก ติ๊กงานได้ทีละข้อ และสัปดาห์ปัจจุบันจะเปิดไว้ให้อัตโนมัติ
+- **เป้าหมาย:** ยอดเงินเก็บเทียบกับ 1,000,000 และเป้าย่อย 12 ขั้น แถบความคืบหน้าคำนวณจากบันทึกเงิน
+- **เงิน:** บันทึกรายได้ธุรกิจ เงินเดือน และยอดเงินเก็บรวม
+- **แผน:** 5 เฟส, กฎ 8 ข้อ, ตั้งวันเส้นชัย และออกจากระบบ
 
-1. Install dependencies
+Stack: Expo SDK 58 · Expo Router (NativeTabs) · TypeScript · Supabase (Auth + Postgres + RLS) · TanStack Query
 
-   ```bash
-   npm install
-   ```
+## โครงสร้าง
 
-2. Start the app
-
-   ```bash
-   npx expo start
-   ```
-
-In the output, you'll find options to open the app in a
-
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **src/app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
-
-```bash
-npm run reset-project
+```
+src/
+  app/                 หน้าจอ (Expo Router)
+    _layout.tsx        Providers + guard ล็อกอิน
+    login.tsx
+    (tabs)/            index (วันนี้) · weeks · goals · money · plan
+  components/          ui.tsx (AppText, Card, CheckRow, ProgressBar, Button…) · habit-grid.tsx
+  constants/theme.ts   สีโหมดสว่าง/มืด, ระยะห่าง
+  data/roadmap.ts      เนื้อหา roadmap ทั้งหมด (แก้ข้อความที่นี่)
+  lib/                 supabase.ts · auth.tsx · queries.ts · figures.ts · date.ts
+supabase/migrations/   SQL สร้างตาราง + RLS
 ```
 
-This command will move the starter code to the **example** directory and create a blank **src/app** directory where you can start developing.
+## ตั้งค่าครั้งแรก
 
-### Other setup steps
+### 1. Supabase
+1. สร้างโปรเจกต์ใหม่ที่ supabase.com
+2. ไปที่ **SQL Editor** แล้วรันไฟล์ `supabase/migrations/0001_init.sql`
+3. ไปที่ **Authentication → Users → Add user** สร้างบัญชีของคุณด้วยอีเมลและรหัสผ่าน (ติ๊ก Auto Confirm)
+4. ไปที่ **Authentication → Sign In / Providers** แล้วปิด **Allow new users to sign up** เพื่อไม่ให้คนอื่นสมัครเข้ามาได้
+5. ไปที่ **Project Settings → API** คัดลอก Project URL และ publishable key (หรือ anon key)
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
+### 2. โปรเจกต์
+```bash
+npm install
+```
+```bash
+cp .env.example .env
+```
+ใส่ค่าที่ได้จากขั้นที่ 1.5 ลงใน `.env` แล้วรัน
+```bash
+npx expo start
+```
+เปิดบนมือถือด้วยแอป Expo Go (สแกน QR) แล้วล็อกอิน
 
-## Learn more
+## ติดตั้งเป็นแอปจริงบนมือถือ (ไม่ต้องรัน dev server)
 
-To learn more about developing your project with Expo, look at the following resources:
+ใช้ EAS Build ซึ่ง build บน cloud ได้เลย ไม่ต้องติดตั้ง Xcode หรือ Android Studio
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+```bash
+npx eas-cli@latest login
+```
+```bash
+npx eas-cli@latest init
+```
+ก่อน build ให้ใส่ค่าจาก `.env` เป็น environment variables ของ EAS ด้วย ไม่อย่างนั้นแอปที่ build ออกมาจะเชื่อมต่อ Supabase ไม่ได้
+```bash
+npx eas-cli@latest env:create --name EXPO_PUBLIC_SUPABASE_URL --value "https://..." --environment preview --visibility plaintext
+```
+```bash
+npx eas-cli@latest env:create --name EXPO_PUBLIC_SUPABASE_KEY --value "sb_publishable_..." --environment preview --visibility plaintext
+```
 
-## Join the community
+- **Android (ฟรี):** ได้ไฟล์ .apk มาติดตั้งตรงๆ
+  ```bash
+  npx eas-cli@latest build --platform android --profile preview
+  ```
+- **iPhone:** ต้องมี Apple Developer Program ($99/ปี) แล้ว build profile `preview` (ลงทะเบียนเครื่องด้วย `eas device:create`) หรือใช้ `production` แล้วส่งขึ้น TestFlight
+- **อัปเดตโค้ดภายหลัง** โดยไม่ต้อง build ใหม่: ใช้ `eas update` (ต้องติดตั้ง `expo-updates` ก่อน)
 
-Join our community of developers creating universal apps.
+## แก้เนื้อหาแผน
+แก้ได้ที่ `src/data/roadmap.ts` แต่ละรายการมี `id` ที่ผูกกับข้อมูลที่ติ๊กไว้ ถ้าเปลี่ยน id ของงานเดิม รายการที่เคยติ๊กไว้จะไม่แสดง
 
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+## คำสั่งที่ใช้บ่อย
+| คำสั่ง | ใช้ทำอะไร |
+|---|---|
+| `npx expo start` | เปิด dev server |
+| `npm run typecheck` | ตรวจ TypeScript |
+| `npx expo lint` | ตรวจ lint (ครั้งแรกจะสร้าง config ให้อัตโนมัติ) |
+| `npx expo install <pkg>` | ติดตั้งแพ็กเกจให้ตรงเวอร์ชัน SDK |
+
+## สิ่งที่ทำต่อได้
+- แจ้งเตือนรายวันตอน 06:00 และ 18:30 ด้วย `expo-notifications`
+- ตัวเลือกวันที่แบบปฏิทินแทนช่องพิมพ์ `YYYY-MM-DD`
+- กราฟเส้นทางเงินเก็บเทียบกับแผน (เหมือนหน้าเว็บ)
+- Widget หน้าจอหลักที่แสดงยอดเงินเก็บ
