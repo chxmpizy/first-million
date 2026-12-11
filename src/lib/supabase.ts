@@ -1,4 +1,4 @@
-import 'expo-sqlite/localStorage/install';
+import './storage-polyfill';
 
 import { createClient } from '@supabase/supabase-js';
 import { AppState } from 'react-native';
@@ -11,7 +11,8 @@ export const supabaseConfigured = Boolean(url && key);
 
 export const supabase = createClient(url ?? 'http://localhost', key ?? 'not-configured', {
   auth: {
-    storage: localStorage,
+    // ตอน render ฝั่ง server ของเว็บไม่มี localStorage
+    storage: typeof localStorage === 'undefined' ? undefined : localStorage,
     autoRefreshToken: true,
     persistSession: true,
     detectSessionInUrl: false,
