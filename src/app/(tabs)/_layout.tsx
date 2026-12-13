@@ -6,18 +6,20 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppText, Icon, PressableScale, type IconName } from '@/components/ui';
 import { Radius } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { useI18n, type TKey } from '@/lib/i18n';
 
-const TABS: { name: string; label: string; icon: IconName }[] = [
-  { name: 'index', label: 'วันนี้', icon: 'home' },
-  { name: 'weeks', label: 'สัปดาห์', icon: 'weeks' },
-  { name: 'goals', label: 'เป้าหมาย', icon: 'goals' },
-  { name: 'money', label: 'เงิน', icon: 'money' },
-  { name: 'plan', label: 'แผน', icon: 'plan' },
+const TABS: { name: string; label: TKey; icon: IconName }[] = [
+  { name: 'index', label: 'tab_today', icon: 'home' },
+  { name: 'weeks', label: 'tab_weeks', icon: 'weeks' },
+  { name: 'goals', label: 'tab_goals', icon: 'goals' },
+  { name: 'money', label: 'tab_money', icon: 'money' },
+  { name: 'plan', label: 'tab_plan', icon: 'plan' },
 ];
 
 /** แถบเมนูลอยทรงเม็ดยา: แท็บที่เลือกเป็นปุ่มดำมีชื่อ แท็บอื่นเป็นวงกลม */
 function FloatingTabBar({ state, emitter, navigateToTab }: BottomTabBarProps) {
   const c = useTheme();
+  const { t } = useI18n();
   const insets = useSafeAreaInsets();
   return (
     <View pointerEvents="box-none" style={[styles.wrap, { bottom: Math.max(insets.bottom, 12) }]}>
@@ -31,7 +33,7 @@ function FloatingTabBar({ state, emitter, navigateToTab }: BottomTabBarProps) {
               <PressableScale
                 accessibilityRole="tab"
                 accessibilityState={{ selected: focused }}
-                accessibilityLabel={tab.label}
+                accessibilityLabel={t(tab.label)}
                 haptic
                 scaleTo={0.9}
                 onPress={() => {
@@ -47,7 +49,7 @@ function FloatingTabBar({ state, emitter, navigateToTab }: BottomTabBarProps) {
                 {focused ? (
                   <Animated.View entering={FadeIn.duration(200)}>
                     <AppText variant="label" color={c.onPrimary}>
-                      {tab.label}
+                      {t(tab.label)}
                     </AppText>
                   </Animated.View>
                 ) : null}
@@ -61,10 +63,11 @@ function FloatingTabBar({ state, emitter, navigateToTab }: BottomTabBarProps) {
 }
 
 export default function TabsLayout() {
+  const { t } = useI18n();
   return (
     <Tabs tabBar={(props) => <FloatingTabBar {...props} />} screenOptions={{ headerShown: false, animation: 'fade' }}>
-      {TABS.map((t) => (
-        <Tabs.Screen key={t.name} name={t.name} options={{ title: t.label }} />
+      {TABS.map((tab) => (
+        <Tabs.Screen key={tab.name} name={tab.name} options={{ title: t(tab.label) }} />
       ))}
     </Tabs>
   );

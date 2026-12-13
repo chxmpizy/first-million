@@ -26,8 +26,9 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { BottomTabInset, Fonts, MaxContentWidth, Radius, Spacing, type ThemeColors } from '@/constants/theme';
+import { BottomTabInset, MaxContentWidth, Radius, Spacing, type ThemeColors } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { useI18n } from '@/lib/i18n';
 
 /* ---------- ไอคอน (SF Symbols บน iOS, Material Symbols บน Android/เว็บ) ---------- */
 
@@ -52,6 +53,15 @@ const ICONS = {
   wallet: ['wallet.bifold.fill', 'account_balance_wallet'],
   chart: ['chart.bar.fill', 'bar_chart'],
   shield: ['shield.lefthalf.filled', 'shield'],
+  chat: ['bubble.left.fill', 'chat'],
+  laptop: ['laptopcomputer', 'laptop_mac'],
+  book: ['book.fill', 'menu_book'],
+  walk: ['figure.walk', 'directions_walk'],
+  leaf: ['leaf.fill', 'eco'],
+  edit: ['pencil', 'edit'],
+  trash: ['trash', 'delete'],
+  close: ['xmark', 'close'],
+  globe: ['globe', 'language'],
 } as const;
 export type IconName = keyof typeof ICONS;
 
@@ -74,6 +84,32 @@ export function Icon({ name, size = 22, color }: { name: IconName; size?: number
 type Variant = 'display' | 'title' | 'heading' | 'body' | 'caption' | 'label' | 'number';
 type Weight = 'regular' | 'medium' | 'semibold';
 
+/** size, weight, letter spacing (English only; Thai looks best at 0) */
+const TYPE: Record<Variant, { size: number; weight: Weight; ls: number }> = {
+  display: { size: 32, weight: 'semibold', ls: -1.1 },
+  title: { size: 26, weight: 'semibold', ls: -0.7 },
+  heading: { size: 17, weight: 'semibold', ls: -0.2 },
+  body: { size: 15, weight: 'regular', ls: -0.1 },
+  caption: { size: 13, weight: 'regular', ls: 0 },
+  label: { size: 13, weight: 'medium', ls: 0 },
+  number: { size: 34, weight: 'semibold', ls: -1.2 },
+};
+
+/** Font family + line height for the current language */
+export function useType() {
+  const { lang, font } = useI18n();
+  return (variant: Variant, weight?: Weight): TextStyle => {
+    const v = TYPE[variant];
+    return {
+      fontFamily: font[weight ?? v.weight],
+      fontSize: v.size,
+      // Thai needs room for marks above and below the line
+      lineHeight: Math.round(v.size * (lang === 'th' ? 1.55 : 1.3)),
+      letterSpacing: lang === 'th' ? 0 : v.ls,
+    };
+  };
+}
+
 export function AppText({
   variant = 'body',
   muted,
@@ -83,12 +119,13 @@ export function AppText({
   ...rest
 }: TextProps & { variant?: Variant; muted?: boolean; weight?: Weight; color?: string }) {
   const c = useTheme();
+  const type = useType();
   return (
     <Text
       style={[
-        styles[variant],
+        type(variant, weight),
+        variant === 'number' && { fontVariant: ['tabular-nums'] },
         { color: color ?? (muted || variant === 'caption' ? c.textSecondary : c.text) },
-        weight && { fontFamily: Fonts[weight] },
         style,
       ]}
       {...rest}
@@ -431,6 +468,7 @@ export function Button({
   icon?: IconName;
 }) {
   const c = useTheme();
+  const type = useType();
   const bg = kind === 'primary' ? c.primary : c.surface;
   const fg = kind === 'primary' ? c.onPrimary : kind === 'danger' ? c.danger : c.text;
   return (
@@ -444,7 +482,7 @@ export function Button({
         <ActivityIndicator color={fg} />
       ) : (
         <>
-          <Text style={[styles.buttonText, { color: fg }]}>{label}</Text>
+          <Text style={[type('body', 'medium'), { color: fg, fontSize: 16 }]}>{label}</Text>
           {icon ? <Icon name={icon} size={18} color={fg} /> : null}
         </>
       )}
@@ -456,10 +494,11 @@ export function Button({
 
 export function Field({ style, ...rest }: TextInputProps & { style?: StyleProp<TextStyle> }) {
   const c = useTheme();
+  const type = useType();
   return (
     <TextInput
       placeholderTextColor={c.textSecondary}
-      style={[styles.field, { backgroundColor: c.background, color: c.text }, style]}
+      style={[type('body'), styles.field, { backgroundColor: c.background, color: c.text }, style]}
       {...rest}
     />
   );
@@ -516,24 +555,18 @@ export function SectionTitle({ title, right }: { title: string; right?: ReactNod
 
 export function QueryState({ loading, error }: { loading: boolean; error: Error | null }) {
   const c = useTheme();
+  const { t } = useI18n();
   if (loading) return <ActivityIndicator color={c.text} style={{ marginVertical: Spacing.lg }} />;
   if (error)
     return (
       <Card tone="muted">
-        <AppText color={c.danger}>โหลดข้อมูลไม่สำเร็จ: {error.message}</AppText>
+        <AppText color={c.danger}>{t('load_failed', { e: error.message })}</AppText>
       </Card>
     );
   return null;
 }
 
 const styles = StyleSheet.create({
-  display: { fontFamily: Fonts.semibold, fontSize: 34, lineHeight: 46, letterSpacing: -0.6 },
-  title: { fontFamily: Fonts.semibold, fontSize: 28, lineHeight: 40, letterSpacing: -0.4 },
-  heading: { fontFamily: Fonts.medium, fontSize: 18, lineHeight: 28 },
-  body: { fontFamily: Fonts.regular, fontSize: 15, lineHeight: 23 },
-  caption: { fontFamily: Fonts.regular, fontSize: 13, lineHeight: 19 },
-  label: { fontFamily: Fonts.medium, fontSize: 13, lineHeight: 18 },
-  number: { fontFamily: Fonts.semibold, fontSize: 36, lineHeight: 48, letterSpacing: -0.8, fontVariant: ['tabular-nums'] },
   fillOuter: { flexGrow: 0, flexShrink: 0, flexBasis: 'auto' },
   content: { width: '100%', maxWidth: MaxContentWidth, alignSelf: 'center' },
   header: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, marginBottom: Spacing.xl },
@@ -551,8 +584,7 @@ const styles = StyleSheet.create({
     gap: Spacing.sm,
     paddingHorizontal: Spacing.xl,
   },
-  buttonText: { fontFamily: Fonts.medium, fontSize: 16 },
-  field: { borderRadius: Radius.md, paddingHorizontal: Spacing.lg, minHeight: 52, fontSize: 16, fontFamily: Fonts.regular },
+  field: { borderRadius: Radius.md, paddingHorizontal: Spacing.lg, minHeight: 52, fontSize: 16 },
   segment: { flexDirection: 'row', borderRadius: Radius.pill, padding: 4, gap: 4 },
   segItem: { flex: 1, alignItems: 'center', paddingVertical: 10, borderRadius: Radius.pill },
   section: { flexDirection: 'row', alignItems: 'center', marginTop: Spacing.md, marginBottom: Spacing.md },

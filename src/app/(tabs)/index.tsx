@@ -1,12 +1,11 @@
 import { router } from 'expo-router';
-import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Alert, Platform, ScrollView, StyleSheet, View } from 'react-native';
 
-import { HabitGrid } from '@/components/habit-grid';
+import { CATEGORY_ICON, categoryLabel, TaskItem } from '@/components/task-item';
 import {
   AppText,
   Card,
-  CheckRow,
   Chip,
   Icon,
   IconButton,
@@ -16,52 +15,116 @@ import {
   Screen,
   SectionTitle,
 } from '@/components/ui';
-import { Fonts, Radius, Spacing } from '@/constants/theme';
-import { HABITS } from '@/data/roadmap';
+import { CategoryColors, Radius, Spacing } from '@/constants/theme';
+import type { Category } from '@/data/default-tasks';
 import { useTheme } from '@/hooks/use-theme';
 import { useAuth } from '@/lib/auth';
-import { addDays, parseDay, thaiShort, toDay } from '@/lib/date';
-import { useHabitLogs, useToggleHabit } from '@/lib/queries';
+import { addDays, parseDay, toDay } from '@/lib/date';
+import { formatMinutes, useI18n, type TKey } from '@/lib/i18n';
+import { useDeleteTask, useHabitLogs, useSeedTasks, useSettings, useTasks, useToggleHabit } from '@/lib/queries';
+import { durationMin, occursOn, partOf, sortTasks, toMinutes, type DayPart, type Task } from '@/lib/tasks';
 
-const GRID_DAYS = 21;
-const DOW = ['อา.', 'จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.'];
+const HISTORY_DAYS = 21;
+const PARTS: DayPart[] = ['morning', 'afternoon', 'evening', 'anytime'];
 
-function greeting(h: number) {
-  if (h < 11) return 'อรุณสวัสดิ์';
-  if (h < 17) return 'สวัสดีตอนบ่าย';
-  return 'สวัสดีตอนเย็น';
+function greetingKey(h: number): TKey {
+  if (h < 11) return 'greet_morning';
+  if (h < 17) return 'greet_afternoon';
+  return 'greet_evening';
 }
 
 export default function TodayScreen() {
   const c = useTheme();
+  const { t, lang, short, weekday } = useI18n();
   const { session } = useAuth();
+
   const now = new Date();
   const today = toDay(now);
-  const since = toDay(addDays(now, -(GRID_DAYS - 1)));
-  const days = Array.from({ length: GRID_DAYS }, (_, i) => toDay(addDays(now, i - (GRID_DAYS - 1))));
+  const nowMin = now.getHours() * 60 + now.getMinutes();
+  const since = toDay(addDays(now, -(HISTORY_DAYS - 1)));
+  const history = Array.from({ length: HISTORY_DAYS }, (_, i) => toDay(addDays(now, i - (HISTORY_DAYS - 1))));
 
-  // สัปดาห์นี้ จันทร์–อาทิตย์
+  // this week, Monday to Sunday
   const monday = addDays(now, -((now.getDay() + 6) % 7));
   const week = Array.from({ length: 7 }, (_, i) => addDays(monday, i));
   const [selected, setSelected] = useState(today);
+  const [filter, setFilter] = useState<Category | 'all'>('all');
 
+  const tasks = useTasks();
+  const settings = useSettings();
   const logs = useHabitLogs(since);
   const toggle = useToggleHabit(since);
+  const del = useDeleteTask();
+  const seed = useSeedTasks();
   const done = logs.data ?? new Set<string>();
-  const doneOn = (d: string) => HABITS.filter((h) => done.has(`${d}_${h.id}`)).length;
-  const doneSelected = doneOn(selected);
+  const all = useMemo(() => [...(tasks.data ?? [])].sort(sortTasks), [tasks.data]);
 
-  // นับวันติดกันที่ทำทั้ง "ทักลูกค้า" และ "ทำงาน" (วันนี้ยังไม่ทำไม่ถือว่าขาด)
-  let streak = 0;
-  for (let i = days.length - 1; i >= 0; i--) {
-    const ok = done.has(`${days[i]}_dm`) && done.has(`${days[i]}_work`);
-    if (ok) streak++;
-    else if (i !== days.length - 1) break;
+  // copy the starter list into a new account, once
+  const seeding = useRef(false);
+  useEffect(() => {
+    if (seeding.current || !tasks.data || !settings.data) return;
+    if (tasks.data.length === 0 && !settings.data.tasksSeeded) {
+      seeding.current = true;
+      seed.mutate(lang);
+    }
+  }, [tasks.data, settings.data, lang, seed]);
+
+  const isDone = (day: string, task: Task) => done.has(`${day}_${task.id}`);
+  const onDay = (day: string) => all.filter((x) => occursOn(x, day));
+
+  const dayTasks = onDay(selected);
+  const doneCount = dayTasks.filter((x) => isDone(selected, x)).length;
+  const focusMin = dayTasks
+    .filter((x) => (x.category === 'deep' || x.category === 'work') && isDone(selected, x))
+    .reduce((n, x) => n + durationMin(x), 0);
+  const categories = [...new Set(dayTasks.map((x) => x.category))];
+  const visible = filter === 'all' ? dayTasks : dayTasks.filter((x) => x.category === filter);
+
+  // which task is happening now / next (today only)
+  let nowId: string | undefined;
+  let nextId: string | undefined;
+  if (selected === today) {
+    for (const x of dayTasks) {
+      if (!x.start_time || isDone(today, x)) continue;
+      const s = toMinutes(x.start_time);
+      const e = x.end_time ? toMinutes(x.end_time) : s + 15;
+      if (s <= nowMin && nowMin < e && !nowId) nowId = x.id;
+      else if (s > nowMin && !nextId) nextId = x.id;
+    }
   }
-  const rate = days.reduce((n, d) => n + doneOn(d), 0) / (days.length * HABITS.length);
 
-  const initial = (session?.user.email ?? 'F').charAt(0).toUpperCase();
+  // completion per day for the chart
+  const bars = history.map((d) => {
+    const list = onDay(d);
+    return { day: d, ratio: list.length ? list.filter((x) => isDone(d, x)).length / list.length : 0 };
+  });
+  const rate = bars.reduce((n, b) => n + b.ratio, 0) / bars.length;
+
+  // consecutive days with a client task AND a deep/work task done (today doesn't break it yet)
+  let streak = 0;
+  for (let i = history.length - 1; i >= 0; i--) {
+    const d = history[i];
+    const list = onDay(d).filter((x) => isDone(d, x));
+    const ok = list.some((x) => x.category === 'client') && list.some((x) => x.category === 'deep' || x.category === 'work');
+    if (ok) streak++;
+    else if (i !== history.length - 1) break;
+  }
+
+  function confirmDelete(task: Task) {
+    const go = () => del.mutate(task.id);
+    if (Platform.OS === 'web') {
+      if (window.confirm(`${t('delete_task_q')}\n${task.title}`)) go();
+      return;
+    }
+    Alert.alert(t('delete_task_q'), `${task.title}\n${t('delete_task_body')}`, [
+      { text: t('cancel'), style: 'cancel' },
+      { text: t('delete'), style: 'destructive', onPress: go },
+    ]);
+  }
+
+  const addTask = () => router.push({ pathname: '/task', params: { day: selected } });
   const isToday = selected === today;
+  const initial = (session?.user.email ?? 'F').charAt(0).toUpperCase();
 
   return (
     <Screen
@@ -69,55 +132,53 @@ export default function TodayScreen() {
         <View style={{ marginBottom: Spacing.xl }}>
           <View style={styles.topRow}>
             <View style={[styles.avatar, { backgroundColor: c.accent }]}>
-              <AppText variant="heading" weight="semibold" color={c.onAccent}>
+              <AppText variant="heading" color={c.onAccent}>
                 {initial}
               </AppText>
             </View>
             <View style={{ flex: 1 }}>
-              <AppText variant="caption">{greeting(now.getHours())} 👋</AppText>
-              <AppText weight="semibold">ล้านแรกก่อน 24</AppText>
+              <AppText variant="caption">{t(greetingKey(now.getHours()))}</AppText>
+              <AppText weight="medium">{t('tagline')}</AppText>
             </View>
-            <IconButton icon="goals" label="เป้าหมาย" onPress={() => router.navigate('/goals')} />
+            <IconButton icon="plus" label={t('add_task')} tone="primary" onPress={addTask} />
           </View>
           <AppText variant="display" style={{ marginTop: Spacing.xl }}>
-            ทำวันนี้ให้ดี{'\n'}
-            <AppText variant="display" style={{ fontFamily: Fonts.italic }}>
-              ทีละอย่าง
-            </AppText>{' '}
-            🔥
+            {t('headline_1')}
+            {'\n'}
+            <AppText variant="display" muted>
+              {t('headline_2')}
+            </AppText>
           </AppText>
         </View>
       }>
-      {/* แถบเลือกวัน */}
+      {/* day picker */}
       <View style={styles.week}>
         {week.map((d) => {
           const key = toDay(d);
           const on = key === selected;
           const future = key > today;
+          const list = onDay(key);
+          const complete = list.length > 0 && list.every((x) => isDone(key, x));
           return (
             <PressableScale
               key={key}
-              disabled={future}
               haptic
               scaleTo={0.92}
               accessibilityRole="button"
-              accessibilityState={{ selected: on, disabled: future }}
-              accessibilityLabel={thaiShort(d)}
+              accessibilityState={{ selected: on }}
+              accessibilityLabel={short(d)}
               onPress={() => setSelected(key)}
-              style={[
-                styles.day,
-                { backgroundColor: on ? c.primary : c.surface, opacity: future ? 0.45 : 1 },
-              ]}>
+              style={[styles.day, { backgroundColor: on ? c.primary : c.surface, opacity: future && !on ? 0.6 : 1 }]}>
               <AppText variant="caption" color={on ? c.onPrimary : c.textSecondary}>
-                {DOW[d.getDay()]}
+                {weekday(d)}
               </AppText>
-              <AppText weight="semibold" color={on ? c.onPrimary : c.text} style={{ fontSize: 17 }}>
+              <AppText variant="heading" color={on ? c.onPrimary : c.text}>
                 {d.getDate()}
               </AppText>
               <View
                 style={[
                   styles.dot,
-                  { backgroundColor: key === today && !on ? c.text : doneOn(key) === HABITS.length ? c.accent : 'transparent' },
+                  { backgroundColor: complete ? c.accent : key === today && !on ? c.text : 'transparent' },
                 ]}
               />
             </PressableScale>
@@ -125,81 +186,162 @@ export default function TodayScreen() {
         })}
       </View>
 
-      {/* การ์ดสรุป 2 ใบ */}
+      {/* two summary tiles */}
       <View style={styles.tiles}>
         <Card style={styles.tile} index={1}>
           <View style={[styles.tileIcon, { backgroundColor: c.background }]}>
-            <Icon name="hourglass" size={18} />
+            <Icon name="check" size={18} />
           </View>
-          <AppText weight="medium" style={{ marginTop: Spacing.md }}>
-            {isToday ? 'ทำแล้ววันนี้' : `ทำแล้ว ${thaiShort(parseDay(selected))}`}
+          <AppText variant="caption" style={{ marginTop: Spacing.md }}>
+            {isToday ? t('done_today') : t('done_on', { date: short(parseDay(selected)) })}
           </AppText>
           <AppText variant="title">
-            {doneSelected}
-            <AppText muted> / {HABITS.length}</AppText>
+            {doneCount}
+            <AppText variant="body" muted>
+              {' '}/ {dayTasks.length}
+            </AppText>
           </AppText>
+          <View style={{ marginTop: Spacing.sm }}>
+            <ProgressBar value={dayTasks.length ? doneCount / dayTasks.length : 0} height={6} />
+          </View>
         </Card>
         <Card style={styles.tile} tone="accent" index={2}>
           <View style={[styles.tileIcon, { backgroundColor: c.surface }]}>
-            <Icon name="flame" size={18} />
+            <Icon name="clock" size={18} />
           </View>
-          <AppText weight="medium" style={{ marginTop: Spacing.md }}>
-            ทักลูกค้า+ทำงาน
+          <AppText variant="caption" style={{ marginTop: Spacing.md }}>
+            {t('focus_time')}
           </AppText>
-          <AppText variant="title">
-            {streak}
-            <AppText muted> วันติด</AppText>
+          <AppText variant="title" numberOfLines={1} adjustsFontSizeToFit>
+            {formatMinutes(focusMin, lang)}
+          </AppText>
+          <AppText variant="caption">
+            {t('cat_deep')} + {t('cat_work').toLowerCase()}
           </AppText>
         </Card>
       </View>
 
-      {/* การ์ดเข้ม: ภาพรวม 21 วัน */}
+      {/* dark card: last 21 days */}
       <Card tone="inverse" index={3}>
         <View style={styles.cardHead}>
           <View style={{ flex: 1 }}>
-            <AppText variant="heading" weight="semibold" color={c.onInverse}>
-              ภาพรวม {GRID_DAYS} วัน
+            <AppText variant="heading" color={c.onInverse}>
+              {t('overview', { n: HISTORY_DAYS })}
             </AppText>
             <AppText variant="caption" color={c.inverseMuted}>
-              ทำครบ {Math.round(rate * 100)}% ของกิจวัตรทั้งหมด
+              {t('overview_sub', { p: Math.round(rate * 100) })}
             </AppText>
           </View>
-          <IconButton icon="arrowOut" label="ดูงานสัปดาห์" tone="inverse" size={44} onPress={() => router.navigate('/weeks')} />
+          <View style={{ alignItems: 'flex-end' }}>
+            <AppText variant="title" color={c.onInverse}>
+              {streak}
+            </AppText>
+            <AppText variant="caption" color={c.inverseMuted}>
+              {t('streak')}
+            </AppText>
+          </View>
         </View>
-        <ProgressBar value={rate} color={c.accent} track={c.inverseSoft} height={8} />
-        <View style={{ marginTop: Spacing.lg }}>
-          <HabitGrid habits={HABITS} days={days} done={done} />
+        <View style={styles.bars}>
+          {bars.map((b) => (
+            <View key={b.day} style={[styles.barTrack, { backgroundColor: c.inverseSoft }]}>
+              <View
+                style={{
+                  height: `${Math.max(b.ratio * 100, b.ratio > 0 ? 8 : 0)}%`,
+                  borderRadius: 99,
+                  backgroundColor: b.day === selected ? c.onInverse : c.accent,
+                }}
+              />
+            </View>
+          ))}
+        </View>
+        <View style={styles.barLabels}>
+          <AppText variant="caption" color={c.inverseMuted}>
+            {short(parseDay(history[0]))}
+          </AppText>
+          <AppText variant="caption" color={c.inverseMuted}>
+            {short(now)}
+          </AppText>
         </View>
       </Card>
 
+      {/* to-do list */}
       <SectionTitle
-        title={isToday ? 'กิจวัตรวันนี้' : `กิจวัตร ${thaiShort(parseDay(selected))}`}
-        right={<Chip label={`${doneSelected}/${HABITS.length}`} tone={doneSelected === HABITS.length ? 'success' : 'surface'} />}
+        title={isToday ? t('tasks_today') : t('tasks_on', { date: short(parseDay(selected)) })}
+        right={<IconButton icon="plus" label={t('add_task')} size={40} onPress={addTask} />}
       />
-      <QueryState loading={logs.isLoading} error={logs.error} />
-      {HABITS.map((h) => {
-        const id = `${selected}_${h.id}`;
+      <QueryState loading={tasks.isLoading || logs.isLoading} error={tasks.error ?? logs.error} />
+      {seed.isPending ? <AppText muted>{t('setting_up')}</AppText> : null}
+
+      {categories.length > 1 ? (
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          style={{ marginHorizontal: -Spacing.lg, marginBottom: Spacing.md }}
+          contentContainerStyle={{ gap: Spacing.sm, paddingHorizontal: Spacing.lg }}>
+          <Chip label={`${t('all')} ${dayTasks.length}`} selected={filter === 'all'} onPress={() => setFilter('all')} />
+          {categories.map((cat) => (
+            <PressableScale
+              key={cat}
+              haptic
+              onPress={() => setFilter(filter === cat ? 'all' : cat)}
+              accessibilityRole="button"
+              accessibilityState={{ selected: filter === cat }}
+              style={[styles.filter, { backgroundColor: filter === cat ? c.primary : c.surface }]}>
+              <View style={[styles.filterDot, { backgroundColor: CategoryColors[cat] }]}>
+                <Icon name={CATEGORY_ICON[cat]} size={11} color={c.onAccent} />
+              </View>
+              <AppText variant="label" color={filter === cat ? c.onPrimary : c.text}>
+                {t(categoryLabel(cat))}
+              </AppText>
+            </PressableScale>
+          ))}
+        </ScrollView>
+      ) : null}
+
+      {!tasks.isLoading && visible.length === 0 && !seed.isPending ? (
+        <Card tone="muted">
+          <AppText muted>{t(filter === 'all' ? 'no_tasks' : 'no_tasks_filter')}</AppText>
+        </Card>
+      ) : null}
+
+      {PARTS.map((part) => {
+        const list = visible.filter((x) => partOf(x) === part);
+        if (!list.length) return null;
+        const n = list.filter((x) => isDone(selected, x)).length;
         return (
-          <CheckRow
-            key={h.id}
-            tile
-            leading={h.time}
-            title={h.title}
-            hint={h.hint}
-            checked={done.has(id)}
-            onToggle={() => toggle.mutate({ day: selected, habitId: h.id, done: !done.has(id) })}
-          />
+          <View key={part} style={{ marginBottom: Spacing.sm }}>
+            <View style={styles.partHead}>
+              <AppText variant="label" muted>
+                {t(`part_${part}` as TKey)}
+              </AppText>
+              <View style={[styles.partLine, { backgroundColor: c.border }]} />
+              <AppText variant="caption">
+                {n}/{list.length}
+              </AppText>
+            </View>
+            {list.map((x) => (
+              <TaskItem
+                key={x.id}
+                task={x}
+                checked={isDone(selected, x)}
+                status={x.id === nowId ? 'now' : x.id === nextId ? 'next' : undefined}
+                onToggle={() => !x.id.startsWith('tmp-') && toggle.mutate({ day: selected, habitId: x.id, done: !isDone(selected, x) })}
+                onEdit={() => router.push({ pathname: '/task', params: { id: x.id } })}
+                onDelete={() => confirmDelete(x)}
+              />
+            ))}
+          </View>
         );
       })}
 
-      <Card tone="muted" style={{ marginTop: Spacing.md }}>
+      <Card tone="muted" style={{ marginTop: Spacing.sm }}>
         <View style={styles.cardHead}>
           <Icon name="shield" size={20} />
           <AppText weight="semibold" style={{ flex: 1 }}>
-            วันที่แย่ก็ยังทำขั้นต่ำ
+            {t('min_title')}
           </AppText>
         </View>
-        <AppText muted>ทักลูกค้า 1 คน และทำงาน 25 นาที · ขาดได้ 1 วัน ห้ามขาด 2 วันติด</AppText>
+        <AppText muted>{t('min_body')}</AppText>
       </Card>
     </Screen>
   );
@@ -207,12 +349,19 @@ export default function TodayScreen() {
 
 const styles = StyleSheet.create({
   topRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md },
-  avatar: { width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center' },
+  avatar: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
   week: { flexDirection: 'row', gap: 6, marginBottom: Spacing.lg },
-  day: { flex: 1, height: 82, borderRadius: Radius.pill, alignItems: 'center', justifyContent: 'center', gap: 0 },
+  day: { flex: 1, height: 78, borderRadius: Radius.pill, alignItems: 'center', justifyContent: 'center' },
   dot: { width: 5, height: 5, borderRadius: 3, marginTop: 2 },
   tiles: { flexDirection: 'row', gap: Spacing.md },
   tile: { flex: 1, minWidth: 0 },
-  tileIcon: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  tileIcon: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
   cardHead: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, marginBottom: Spacing.md },
+  bars: { flexDirection: 'row', gap: 4, height: 64, alignItems: 'flex-end' },
+  barTrack: { flex: 1, height: '100%', borderRadius: 99, justifyContent: 'flex-end', overflow: 'hidden' },
+  barLabels: { flexDirection: 'row', justifyContent: 'space-between', marginTop: Spacing.sm },
+  filter: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingLeft: 6, paddingRight: 14, paddingVertical: 6, borderRadius: Radius.pill },
+  filterDot: { width: 20, height: 20, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  partHead: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, marginBottom: Spacing.sm, marginTop: Spacing.xs },
+  partLine: { flex: 1, height: StyleSheet.hairlineWidth },
 });

@@ -15,16 +15,17 @@ import {
   Stat,
   type IconName,
 } from '@/components/ui';
-import { Fonts, Radius, Spacing } from '@/constants/theme';
+import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { baht, isValidDay, parseDay, thaiShort, toDay } from '@/lib/date';
+import { baht, isValidDay, parseDay, toDay } from '@/lib/date';
+import { useI18n, type TKey } from '@/lib/i18n';
 import { computeFigures } from '@/lib/figures';
 import { useAddMoney, useDeleteMoney, useMoney, type MoneyKind } from '@/lib/queries';
 
-const KINDS: { value: MoneyKind; label: string; icon: IconName }[] = [
-  { value: 'biz', label: 'ธุรกิจ', icon: 'chart' },
-  { value: 'job', label: 'เงินเดือน', icon: 'money' },
-  { value: 'nw', label: 'ยอดเงินเก็บ', icon: 'wallet' },
+const KINDS: { value: MoneyKind; label: TKey; icon: IconName }[] = [
+  { value: 'biz', label: 'kind_biz', icon: 'chart' },
+  { value: 'job', label: 'kind_job', icon: 'money' },
+  { value: 'nw', label: 'kind_nw', icon: 'wallet' },
 ];
 function notify(title: string, message: string) {
   if (Platform.OS === 'web') window.alert(`${title}\n${message}`);
@@ -35,6 +36,7 @@ const kindOf = (k: MoneyKind) => KINDS.find((x) => x.value === k) ?? KINDS[0];
 
 export default function MoneyScreen() {
   const c = useTheme();
+  const { t, short } = useI18n();
   const money = useMoney();
   const add = useAddMoney();
   const del = useDeleteMoney();
@@ -57,7 +59,7 @@ export default function MoneyScreen() {
           setAmount('');
           setNote('');
         },
-        onError: (e) => notify('บันทึกไม่สำเร็จ', e.message),
+        onError: (e) => notify(t('save_failed'), e.message),
       },
     );
   }
@@ -65,12 +67,12 @@ export default function MoneyScreen() {
   function confirmDelete(id: string, label: string) {
     // Alert ของ React Native ไม่ทำงานบนเว็บ
     if (Platform.OS === 'web') {
-      if (window.confirm(`ลบรายการนี้?\n${label}`)) del.mutate(id);
+      if (window.confirm(`${t('delete_entry_q')}\n${label}`)) del.mutate(id);
       return;
     }
-    Alert.alert('ลบรายการนี้?', label, [
-      { text: 'ยกเลิก', style: 'cancel' },
-      { text: 'ลบ', style: 'destructive', onPress: () => del.mutate(id) },
+    Alert.alert(t('delete_entry_q'), label, [
+      { text: t('cancel'), style: 'cancel' },
+      { text: t('delete'), style: 'destructive', onPress: () => del.mutate(id) },
     ]);
   }
 
@@ -78,29 +80,29 @@ export default function MoneyScreen() {
     k === 'biz' ? { bg: c.accent, fg: c.onAccent } : k === 'job' ? { bg: c.successSoft, fg: c.success } : { bg: c.background, fg: c.text };
 
   return (
-    <Screen title="เงิน" subtitle="บันทึกทุกครั้งที่เงินเข้า อัปเดตยอดเงินเก็บเดือนละครั้ง">
+    <Screen title={t('money_title')} subtitle={t('money_sub')}>
       <Card tone="inverse">
         <AppText variant="caption" color={c.inverseMuted}>
-          รายได้เดือนนี้
+          {t('income_month')}
         </AppText>
         <AppText variant="number" color={c.onInverse}>
           {baht(f.thisMonth)}
         </AppText>
         <View style={[styles.stats, { borderTopColor: c.inverseSoft }]}>
-          <Stat label="ธุรกิจสะสม" value={baht(f.bizTotal)} color={c.onInverse} sub={c.inverseMuted} />
-          <Stat label="เดือนที่ดีที่สุด" value={baht(f.bestMonth)} color={c.onInverse} sub={c.inverseMuted} />
-          <Stat label="เงินเก็บ" value={baht(f.netWorth)} color={c.onInverse} sub={c.inverseMuted} />
+          <Stat label={t('biz_total')} value={baht(f.bizTotal)} color={c.onInverse} sub={c.inverseMuted} />
+          <Stat label={t('best_month')} value={baht(f.bestMonth)} color={c.onInverse} sub={c.inverseMuted} />
+          <Stat label={t('savings')} value={baht(f.netWorth)} color={c.onInverse} sub={c.inverseMuted} />
         </View>
       </Card>
 
       <Card index={1}>
         <AppText weight="semibold" style={{ marginBottom: Spacing.md }}>
-          บันทึกรายการ
+          {t('new_entry')}
         </AppText>
-        <Segmented options={KINDS} value={kind} onChange={setKind} />
+        <Segmented options={KINDS.map((k) => ({ value: k.value, label: t(k.label) }))} value={kind} onChange={setKind} />
         <View style={{ gap: Spacing.sm, marginTop: Spacing.md }}>
           <Field
-            style={{ fontSize: 26, fontFamily: Fonts.semibold, minHeight: 64 }}
+            style={{ fontSize: 26, minHeight: 64 }}
             placeholder="฿ 0"
             keyboardType="decimal-pad"
             value={amount}
@@ -116,7 +118,7 @@ export default function MoneyScreen() {
             />
             <Field
               style={{ flex: 1.4, minWidth: 0 }}
-              placeholder="โน้ต"
+              placeholder={t('note')}
               maxLength={120}
               value={note}
               onChangeText={setNote}
@@ -124,49 +126,46 @@ export default function MoneyScreen() {
           </View>
           {!isValidDay(day) ? (
             <AppText variant="caption" color={c.danger}>
-              วันที่ต้องเป็นรูปแบบ YYYY-MM-DD
+              {t('date_format')}
             </AppText>
           ) : null}
           <View style={{ marginTop: Spacing.xs }}>
-            <Button label="บันทึก" icon="plus" onPress={save} loading={add.isPending} disabled={!valid} />
+            <Button label={t('save')} icon="plus" onPress={save} loading={add.isPending} disabled={!valid} />
           </View>
         </View>
       </Card>
 
       <Card tone="accent" index={2}>
         <AppText weight="semibold" style={{ marginBottom: Spacing.xs }}>
-          กติกาแบ่งเงิน
+          {t('split_title')}
         </AppText>
-        <AppText muted>
-          ตอนยังเรียน: เก็บ 80% · ใช้ 20%{'\n'}หลังเรียนจบ: เก็บ 60% · ภาษีและเครื่องมือ 10% · ใช้จ่าย 30%{'\n'}
-          เงินที่ต้องใช้ภายใน 2 ปี เก็บในกองทุนตลาดเงินหรือเงินฝากดอกสูง
-        </AppText>
+        <AppText muted>{t('split_body')}</AppText>
       </Card>
 
       <SectionTitle
-        title="รายการล่าสุด"
-        right={money.data?.length ? <AppText variant="caption">กดค้างเพื่อลบ</AppText> : undefined}
+        title={t('recent')}
+        right={money.data?.length ? <AppText variant="caption">{t('hold_delete')}</AppText> : undefined}
       />
       <QueryState loading={money.isLoading} error={money.error} />
       {money.data?.length ? (
         money.data.map((e) => {
           const k = kindOf(e.kind);
-          const t = tint(e.kind);
+          const tn = tint(e.kind);
           return (
             <PressableScale
               key={e.id}
               scaleTo={0.98}
-              onLongPress={() => confirmDelete(e.id, `${k.label} ${baht(e.amount)} · ${e.day}`)}
+              onLongPress={() => confirmDelete(e.id, `${t(k.label)} ${baht(e.amount)} · ${e.day}`)}
               style={[styles.entry, { backgroundColor: c.surface }]}>
-              <View style={[styles.entryIcon, { backgroundColor: t.bg }]}>
-                <Icon name={k.icon} size={20} color={t.fg} />
+              <View style={[styles.entryIcon, { backgroundColor: tn.bg }]}>
+                <Icon name={k.icon} size={20} color={tn.fg} />
               </View>
               <View style={{ flex: 1, minWidth: 0 }}>
                 <AppText weight="medium" numberOfLines={1}>
-                  {k.label}
+                  {t(k.label)}
                   {e.note ? ` · ${e.note}` : ''}
                 </AppText>
-                <AppText variant="caption">{isValidDay(e.day) ? thaiShort(parseDay(e.day)) : e.day}</AppText>
+                <AppText variant="caption">{isValidDay(e.day) ? short(parseDay(e.day)) : e.day}</AppText>
               </View>
               <AppText weight="semibold" style={{ fontVariant: ['tabular-nums'] }}>
                 {e.kind === 'nw' ? '' : '+'}
@@ -177,7 +176,7 @@ export default function MoneyScreen() {
         })
       ) : (
         <Card tone="muted">
-          <AppText muted>ยังไม่มีรายการ เริ่มจากเลือก "ยอดเงินเก็บ" แล้วใส่ยอดปัจจุบัน (ประมาณ 8,000 บาท)</AppText>
+          <AppText muted>{t('empty_money')}</AppText>
         </Card>
       )}
     </Screen>

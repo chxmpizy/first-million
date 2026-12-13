@@ -1,28 +1,20 @@
 import { useEffect, useState } from 'react';
 import { Alert, Platform, StyleSheet, View } from 'react-native';
 
-import { AppText, Button, Card, Chip, Field, IconButton, Screen, SectionTitle } from '@/components/ui';
+import { AppText, Button, Card, Chip, Field, Icon, IconButton, Screen, SectionTitle, Segmented } from '@/components/ui';
 import { Radius, Spacing } from '@/constants/theme';
-import { PHASES, RULES } from '@/data/roadmap';
+import { useContent } from '@/data/content';
 import { useTheme } from '@/hooks/use-theme';
 import { isValidDay } from '@/lib/date';
+import { useI18n, type Lang } from '@/lib/i18n';
 import { useSaveDeadline, useSettings } from '@/lib/queries';
 import { supabase } from '@/lib/supabase';
 
-function signOut() {
-  const go = () => supabase.auth.signOut();
-  if (Platform.OS === 'web') {
-    if (window.confirm('ออกจากระบบ?')) go();
-    return;
-  }
-  Alert.alert('ออกจากระบบ?', undefined, [
-    { text: 'ยกเลิก', style: 'cancel' },
-    { text: 'ออกจากระบบ', style: 'destructive', onPress: go },
-  ]);
-}
 
 export default function PlanScreen() {
   const c = useTheme();
+  const { t, lang, setLang } = useI18n();
+  const { phases: PHASES, rules: RULES } = useContent();
   const settings = useSettings();
   const save = useSaveDeadline();
   const [deadline, setDeadline] = useState('');
@@ -31,15 +23,27 @@ export default function PlanScreen() {
     if (settings.data) setDeadline(settings.data.deadline);
   }, [settings.data]);
 
+  function signOut() {
+    const go = () => supabase.auth.signOut();
+    if (Platform.OS === 'web') {
+      if (window.confirm(t('sign_out_q'))) go();
+      return;
+    }
+    Alert.alert(t('sign_out_q'), undefined, [
+      { text: t('cancel'), style: 'cancel' },
+      { text: t('sign_out'), style: 'destructive', onPress: go },
+    ]);
+  }
+
   return (
     <Screen
-      title="แผน 25 เดือน"
-      subtitle="5 เฟส และกฎที่ตั้งจากสาเหตุที่เคยล้ม"
-      right={<IconButton icon="logout" label="ออกจากระบบ" onPress={signOut} />}>
+      title={t('plan_title')}
+      subtitle={t('plan_sub')}
+      right={<IconButton icon="logout" label={t('sign_out')} onPress={signOut} />}>
       {PHASES.map((p, i) => (
         <Card key={p.title} index={i} tone={i === 0 ? 'inverse' : 'surface'}>
           <View style={styles.phaseHead}>
-            <Chip label={`เฟส ${i + 1}`} tone={i === 0 ? 'inverse' : 'accent'} />
+            <Chip label={t('phase_n', { n: i + 1 })} tone={i === 0 ? 'inverse' : 'accent'} />
             <AppText variant="caption" color={i === 0 ? c.inverseMuted : undefined}>
               {p.period}
             </AppText>
@@ -58,7 +62,7 @@ export default function PlanScreen() {
         </Card>
       ))}
 
-      <SectionTitle title="กฎของเรา" />
+      <SectionTitle title={t('our_rules')} />
       {RULES.map((r, i) => (
         <View key={r.title} style={[styles.rule, { backgroundColor: c.surface }]}>
           <View style={[styles.num, { backgroundColor: c.background }]}>
@@ -71,10 +75,24 @@ export default function PlanScreen() {
         </View>
       ))}
 
-      <SectionTitle title="ตั้งค่า" />
+      <SectionTitle title={t('settings')} />
+      <Card>
+        <View style={styles.langHead}>
+          <Icon name="globe" size={18} />
+          <AppText weight="medium">{t('language')}</AppText>
+        </View>
+        <Segmented<Lang>
+          options={[
+            { value: 'en', label: 'English' },
+            { value: 'th', label: 'ไทย' },
+          ]}
+          value={lang}
+          onChange={setLang}
+        />
+      </Card>
       <Card>
         <AppText variant="caption" style={{ marginBottom: Spacing.sm }}>
-          วันเกิดครบ 24 ปี (เส้นชัย)
+          {t('deadline')}
         </AppText>
         <View style={{ flexDirection: 'row', gap: Spacing.sm }}>
           <Field
@@ -85,24 +103,25 @@ export default function PlanScreen() {
             autoCorrect={false}
           />
           <Button
-            label="บันทึก"
+            label={t('save')}
             loading={save.isPending}
             disabled={!isValidDay(deadline) || deadline === settings.data?.deadline}
             onPress={() =>
               save.mutate(deadline, {
                 onError: (e) =>
-                  Platform.OS === 'web' ? window.alert(`บันทึกไม่สำเร็จ\n${e.message}`) : Alert.alert('บันทึกไม่สำเร็จ', e.message),
+                  Platform.OS === 'web' ? window.alert(`${t('save_failed')}\n${e.message}`) : Alert.alert(t('save_failed'), e.message),
               })
             }
           />
         </View>
       </Card>
-      <Button label="ออกจากระบบ" kind="danger" icon="logout" onPress={signOut} />
+      <Button label={t('sign_out')} kind="danger" icon="logout" onPress={signOut} />
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
+  langHead: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, marginBottom: Spacing.md },
   phaseHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: Spacing.md },
   bullet: { flexDirection: 'row', gap: Spacing.sm, marginBottom: 6 },
   dot: { width: 6, height: 6, borderRadius: 3, marginTop: 9 },

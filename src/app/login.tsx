@@ -3,21 +3,23 @@ import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 're
 import Animated, { FadeInDown, FadeInUp } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { AppText, Button, CheckCircle, Field, Icon } from '@/components/ui';
-import { Colors, Fonts, Radius, Spacing } from '@/constants/theme';
+import { AppText, Button, CheckCircle, Field, Icon, PressableScale, type IconName } from '@/components/ui';
+import { Colors, Radius, Spacing } from '@/constants/theme';
 import { ThemeOverride, useTheme } from '@/hooks/use-theme';
+import { useI18n, type Lang, type TKey } from '@/lib/i18n';
 import { supabase, supabaseConfigured } from '@/lib/supabase';
 
-const PREVIEW = [
-  { label: 'ทักลูกค้า 5 คน', time: '18:30', done: true },
-  { label: 'Deep work 60 นาที', time: '06:15', done: true },
-  { label: '10,000 บาทแรก', time: 'เป้าย่อย', done: false },
+const PREVIEW: { label: TKey; sub: string | TKey; done: boolean; icon: IconName }[] = [
+  { label: 'preview_1', sub: '18:30', done: true, icon: 'chat' },
+  { label: 'preview_2', sub: '06:15', done: true, icon: 'sparkles' },
+  { label: 'preview_3', sub: 'preview_3_sub', done: false, icon: 'goals' },
 ];
 
-/** แอปนี้ใช้คนเดียว: ไม่มีปุ่มสมัคร สร้างบัญชีใน Supabase Dashboard (Authentication → Users) */
+/** Single-user app: no sign-up. Create the account in Supabase → Authentication → Users */
 export default function LoginScreen() {
   const c = useTheme();
-  // ส่วนล่างเป็นสีเข้มเสมอ ใช้สีชุดมืดให้ตัวหนังสืออ่านง่าย
+  const { t, lang, setLang } = useI18n();
+  // the bottom half is always dark, so use the dark palette for text there
   const d = Colors.dark;
   const insets = useSafeAreaInsets();
   const [email, setEmail] = useState('');
@@ -30,7 +32,7 @@ export default function LoginScreen() {
     setError(null);
     const { error: err } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
     setLoading(false);
-    if (err) setError(err.message === 'Invalid login credentials' ? 'อีเมลหรือรหัสผ่านไม่ถูกต้อง' : err.message);
+    if (err) setError(err.message === 'Invalid login credentials' ? t('wrong_credentials') : err.message);
   }
 
   const field = { backgroundColor: c.inverseSoft, color: c.onInverse };
@@ -41,10 +43,12 @@ export default function LoginScreen() {
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ flexGrow: 1, paddingBottom: insets.bottom + Spacing.xl }}>
         <View style={styles.inner}>
-          {/* ภาพประกอบด้านบน */}
           <Animated.View
             entering={FadeInDown.duration(500)}
-            style={[styles.hero, { backgroundColor: c.background, paddingTop: insets.top + Spacing.xl }]}>
+            style={[styles.hero, { backgroundColor: c.background, paddingTop: insets.top + Spacing.lg }]}>
+            <View style={styles.langRow}>
+              <LangToggle lang={lang} onChange={setLang} />
+            </View>
             {PREVIEW.map((p, i) => (
               <View
                 key={p.label}
@@ -53,11 +57,11 @@ export default function LoginScreen() {
                   { backgroundColor: c.surface, marginLeft: i * 18, transform: [{ rotate: `${(i - 1) * -2}deg` }] },
                 ]}>
                 <View style={[styles.previewIcon, { backgroundColor: i === 2 ? c.accent : c.background }]}>
-                  <Icon name={i === 2 ? 'goals' : i === 0 ? 'sparkles' : 'clock'} size={18} color={i === 2 ? c.onAccent : c.text} />
+                  <Icon name={p.icon} size={18} color={i === 2 ? c.onAccent : c.text} />
                 </View>
                 <View style={{ flex: 1 }}>
-                  <AppText weight="medium">{p.label}</AppText>
-                  <AppText variant="caption">{p.time}</AppText>
+                  <AppText weight="medium">{t(p.label)}</AppText>
+                  <AppText variant="caption">{p.sub.includes(':') ? p.sub : t(p.sub as TKey)}</AppText>
                 </View>
                 <CheckCircle checked={p.done} />
               </View>
@@ -65,31 +69,31 @@ export default function LoginScreen() {
           </Animated.View>
 
           <Animated.View entering={FadeInUp.duration(500).delay(120)} style={styles.bottom}>
-            <AppText variant="display" color={d.text} style={{ fontSize: 38, lineHeight: 52 }}>
-              ล้านแรก{'\n'}ก่อน{' '}
-              <AppText variant="display" color={d.text} style={{ fontFamily: Fonts.italic, fontSize: 38, lineHeight: 52 }}>
-                อายุ 24
+            <AppText variant="display" color={d.text} style={{ fontSize: 40, lineHeight: lang === 'th' ? 60 : 46 }}>
+              {t('login_title1')}
+              {'\n'}
+              <AppText variant="display" color={d.textSecondary} style={{ fontSize: 40, lineHeight: lang === 'th' ? 60 : 46 }}>
+                {t('login_title2')}
               </AppText>
             </AppText>
-            <AppText color={d.textSecondary} style={{ marginTop: Spacing.sm, marginBottom: Spacing.xl }}>
-              ทีละวัน ทีละสัปดาห์ · ติ๊กกิจวัตร ดูความคืบหน้า และบันทึกเงินที่เข้ามา
+            <AppText color={d.textSecondary} style={{ marginTop: Spacing.md, marginBottom: Spacing.xl }}>
+              {t('login_sub')}
             </AppText>
 
             {!supabaseConfigured ? (
               <View style={[styles.notice, { backgroundColor: c.inverseSoft }]}>
                 <AppText weight="semibold" color={d.text}>
-                  ยังไม่ได้ตั้งค่า Supabase
+                  {t('setup_title')}
                 </AppText>
                 <AppText variant="caption" color={d.textSecondary} style={{ marginTop: Spacing.xs }}>
-                  คัดลอก .env.example เป็น .env แล้วใส่ EXPO_PUBLIC_SUPABASE_URL กับ EXPO_PUBLIC_SUPABASE_KEY
-                  จากนั้นรีสตาร์ต npx expo start -c (ดูขั้นตอนใน README.md)
+                  {t('setup_body')}
                 </AppText>
               </View>
             ) : (
               <View style={{ gap: Spacing.sm }}>
                 <Field
                   style={field}
-                  placeholder="อีเมล"
+                  placeholder={t('email')}
                   placeholderTextColor={d.textSecondary}
                   autoCapitalize="none"
                   autoComplete="email"
@@ -99,7 +103,7 @@ export default function LoginScreen() {
                 />
                 <Field
                   style={field}
-                  placeholder="รหัสผ่าน"
+                  placeholder={t('password')}
                   placeholderTextColor={d.textSecondary}
                   secureTextEntry
                   autoComplete="current-password"
@@ -109,13 +113,13 @@ export default function LoginScreen() {
                 />
                 {error ? <AppText color={d.danger}>{error}</AppText> : null}
                 <View style={{ marginTop: Spacing.sm }}>
-                  {/* ปุ่มบนพื้นเข้มเป็นสีขาว: ใช้สีชุดมืด */}
+                  {/* white button on the dark half: borrow the dark palette */}
                   <ThemeOverride scheme="dark">
-                    <Button label="เข้าสู่ระบบ" icon="arrowRight" onPress={signIn} loading={loading} disabled={!email || !password} />
+                    <Button label={t('sign_in')} icon="arrowRight" onPress={signIn} loading={loading} disabled={!email || !password} />
                   </ThemeOverride>
                 </View>
                 <AppText variant="caption" color={d.textSecondary} style={{ textAlign: 'center', marginTop: Spacing.sm }}>
-                  ใช้อีเมลและรหัสผ่านที่สร้างไว้ใน Supabase → Authentication → Users
+                  {t('login_hint')}
                 </AppText>
               </View>
             )}
@@ -123,6 +127,30 @@ export default function LoginScreen() {
         </View>
       </ScrollView>
     </KeyboardAvoidingView>
+  );
+}
+
+function LangToggle({ lang, onChange }: { lang: Lang; onChange: (l: Lang) => void }) {
+  const c = useTheme();
+  return (
+    <View style={[styles.toggle, { backgroundColor: c.surface }]}>
+      {(['en', 'th'] as const).map((l) => {
+        const on = l === lang;
+        return (
+          <PressableScale
+            key={l}
+            haptic
+            onPress={() => onChange(l)}
+            accessibilityRole="button"
+            accessibilityState={{ selected: on }}
+            style={[styles.toggleItem, on && { backgroundColor: c.primary }]}>
+            <AppText variant="label" color={on ? c.onPrimary : c.textSecondary}>
+              {l === 'en' ? 'EN' : 'ไทย'}
+            </AppText>
+          </PressableScale>
+        );
+      })}
+    </View>
   );
 }
 
@@ -135,6 +163,9 @@ const styles = StyleSheet.create({
     paddingBottom: Spacing.xxl,
     gap: Spacing.sm,
   },
+  langRow: { flexDirection: 'row', justifyContent: 'flex-end', marginBottom: Spacing.sm },
+  toggle: { flexDirection: 'row', borderRadius: Radius.pill, padding: 4, gap: 2 },
+  toggleItem: { paddingHorizontal: 14, paddingVertical: 6, borderRadius: Radius.pill },
   previewRow: {
     flexDirection: 'row',
     alignItems: 'center',

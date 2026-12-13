@@ -29,7 +29,7 @@ supabase/migrations/   SQL สร้างตาราง + RLS
 
 ### 1. Supabase
 1. สร้างโปรเจกต์ใหม่ที่ supabase.com
-2. ไปที่ **SQL Editor** แล้วรันไฟล์ `supabase/migrations/0001_init.sql`
+2. ไปที่ **SQL Editor** แล้วรันไฟล์ `supabase/migrations/0001_init.sql` ตามด้วย `supabase/migrations/0002_tasks.sql` (รันซ้ำได้ ไม่เสียหาย)
 3. ไปที่ **Authentication → Users → Add user** สร้างบัญชีของคุณด้วยอีเมลและรหัสผ่าน (ติ๊ก Auto Confirm)
 4. ไปที่ **Authentication → Sign In / Providers** แล้วปิด **Allow new users to sign up** เพื่อไม่ให้คนอื่นสมัครเข้ามาได้
 5. ไปที่ **Project Settings → API** คัดลอก Project URL และ publishable key (หรือ anon key)
@@ -88,3 +88,9 @@ npx eas-cli@latest env:create --name EXPO_PUBLIC_SUPABASE_KEY --value "sb_publis
 - ตัวเลือกวันที่แบบปฏิทินแทนช่องพิมพ์ `YYYY-MM-DD`
 - กราฟเส้นทางเงินเก็บเทียบกับแผน (เหมือนหน้าเว็บ)
 - Widget หน้าจอหลักที่แสดงยอดเงินเก็บ
+
+## To-do list และภาษา
+- ครั้งแรกที่เข้าแอป ระบบจะคัดลอกรายการงานเริ่มต้น (`src/data/default-tasks.ts`) เข้าบัญชีให้ 1 ครั้ง ในภาษาที่ใช้อยู่ตอนนั้น หลังจากนั้นเพิ่ม/แก้/ลบได้อิสระ
+- เพิ่มงาน: ปุ่ม + · แก้ไข: แตะงานแล้วกด Edit หรือกดค้าง · ลบ: แตะงานแล้วกด Delete
+- ภาษาเริ่มต้นเป็นอังกฤษ เปลี่ยนได้ที่หน้า login (มุมขวาบน) หรือ Plan → Settings
+- ข้อความแปลอยู่ที่ `src/lib/i18n.tsx` เนื้อหา roadmap ภาษาอังกฤษอยู่ที่ `src/data/roadmap.en.ts`

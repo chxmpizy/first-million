@@ -1,7 +1,9 @@
-import { Prompt_400Regular } from '@expo-google-fonts/prompt/400Regular';
-import { Prompt_500Medium } from '@expo-google-fonts/prompt/500Medium';
-import { Prompt_500Medium_Italic } from '@expo-google-fonts/prompt/500Medium_Italic';
-import { Prompt_600SemiBold } from '@expo-google-fonts/prompt/600SemiBold';
+import { IBMPlexSansThai_400Regular } from '@expo-google-fonts/ibm-plex-sans-thai/400Regular';
+import { IBMPlexSansThai_500Medium } from '@expo-google-fonts/ibm-plex-sans-thai/500Medium';
+import { IBMPlexSansThai_600SemiBold } from '@expo-google-fonts/ibm-plex-sans-thai/600SemiBold';
+import { Inter_400Regular } from '@expo-google-fonts/inter/400Regular';
+import { Inter_500Medium } from '@expo-google-fonts/inter/500Medium';
+import { Inter_600SemiBold } from '@expo-google-fonts/inter/600SemiBold';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import { useFonts } from 'expo-font';
@@ -12,6 +14,7 @@ import { useEffect, useState } from 'react';
 import { Colors } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { AuthProvider, useAuth } from '@/lib/auth';
+import { I18nProvider } from '@/lib/i18n';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -20,21 +23,25 @@ export default function RootLayout() {
     () => new QueryClient({ defaultOptions: { queries: { staleTime: 30_000, retry: 1 } } }),
   );
   return (
-    <QueryClientProvider client={client}>
-      <AuthProvider>
-        <RootNavigator client={client} />
-      </AuthProvider>
-    </QueryClientProvider>
+    <I18nProvider>
+      <QueryClientProvider client={client}>
+        <AuthProvider>
+          <RootNavigator client={client} />
+        </AuthProvider>
+      </QueryClientProvider>
+    </I18nProvider>
   );
 }
 
 function RootNavigator({ client }: { client: QueryClient }) {
   const { session, ready: authReady } = useAuth();
   const [fontsLoaded, fontError] = useFonts({
-    Prompt_400Regular,
-    Prompt_500Medium,
-    Prompt_500Medium_Italic,
-    Prompt_600SemiBold,
+    Inter_400Regular,
+    Inter_500Medium,
+    Inter_600SemiBold,
+    IBMPlexSansThai_400Regular,
+    IBMPlexSansThai_500Medium,
+    IBMPlexSansThai_600SemiBold,
   });
   // ถ้าโหลดฟอนต์ไม่ได้ ก็เปิดแอปต่อด้วยฟอนต์ของระบบ
   const ready = authReady && (fontsLoaded || !!fontError);
@@ -63,6 +70,7 @@ function RootNavigator({ client }: { client: QueryClient }) {
       <Stack screenOptions={{ headerShown: false, animation: 'fade' }}>
         <Stack.Protected guard={!!session}>
           <Stack.Screen name="(tabs)" />
+          <Stack.Screen name="task" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
         </Stack.Protected>
         <Stack.Protected guard={!session}>
           <Stack.Screen name="login" />

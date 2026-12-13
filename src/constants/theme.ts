@@ -53,12 +53,14 @@ export type ThemeColors = { [K in keyof typeof Colors.light]: string };
 export const Spacing = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 } as const;
 export const Radius = { sm: 12, md: 18, lg: 28, pill: 999 } as const;
 
-/** ฟอนต์ Prompt (ไทย + อังกฤษ) */
-export const Fonts = {
-  regular: 'Prompt_400Regular',
-  medium: 'Prompt_500Medium',
-  semibold: 'Prompt_600SemiBold',
-  italic: 'Prompt_500Medium_Italic',
+/** Pastel fill per to-do category (icons on top use onAccent) */
+export const CategoryColors = {
+  deep: '#A8CBF3',
+  client: '#F5C9AE',
+  work: '#C8E6B5',
+  study: '#D7CCF4',
+  health: '#B9E4DD',
+  life: '#E7E0D2',
 } as const;
 
 /** ระยะเผื่อด้านล่างไม่ให้เนื้อหาโดนแถบเมนูลอยบัง */

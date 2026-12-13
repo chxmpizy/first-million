@@ -14,13 +14,17 @@ import {
   SectionTitle,
 } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
-import { ROADMAP_START, WEEKS, weekTaskId } from '@/data/roadmap';
+import { useContent } from '@/data/content';
+import { ROADMAP_START, weekTaskId } from '@/data/roadmap';
 import { useTheme } from '@/hooks/use-theme';
-import { addDays, daysBetween, thaiShort } from '@/lib/date';
+import { addDays, daysBetween } from '@/lib/date';
+import { useI18n } from '@/lib/i18n';
 import { useChecks, useToggleCheck } from '@/lib/queries';
 
 export default function WeeksScreen() {
   const c = useTheme();
+  const { t, short } = useI18n();
+  const { weeks: WEEKS } = useContent();
   const current = Math.floor(daysBetween(ROADMAP_START, new Date()) / 7);
   const focus = Math.min(Math.max(current, 0), WEEKS.length - 1);
   const [open, setOpen] = useState<number | null>(focus);
@@ -36,27 +40,27 @@ export default function WeeksScreen() {
   const fStart = addDays(ROADMAP_START, focus * 7);
 
   return (
-    <Screen title="12 สัปดาห์แรก" subtitle="จาก 0 สู่ 10,000 บาทแรก">
+    <Screen title={t('weeks_title')} subtitle={t('weeks_sub')}>
       {/* สัปดาห์ปัจจุบัน */}
       <Card tone="inverse">
         <View style={styles.head}>
           <Chip
-            label={current < 0 ? 'เริ่ม ' + thaiShort(ROADMAP_START) : `สัปดาห์ที่ ${focus + 1}`}
+            label={current < 0 ? t('starts_on', { date: short(ROADMAP_START) }) : t('week_n', { n: focus + 1 })}
             tone="inverse"
           />
           <AppText variant="caption" color={c.inverseMuted}>
-            {thaiShort(fStart)} – {thaiShort(addDays(fStart, 6))}
+            {short(fStart)} – {short(addDays(fStart, 6))}
           </AppText>
         </View>
         <AppText variant="title" color={c.onInverse} style={{ marginTop: Spacing.md }}>
           {fw.title}
         </AppText>
         <AppText color={c.inverseMuted} style={{ marginBottom: Spacing.lg }}>
-          เป้า: {fw.target}
+          {t('target', { t: fw.target })}
         </AppText>
         <View style={styles.head}>
           <AppText variant="caption" color={c.inverseMuted}>
-            สัปดาห์นี้
+            {t('this_week')}
           </AppText>
           <AppText variant="label" color={c.onInverse}>
             {countOf(focus)}/{fw.tasks.length}
@@ -65,7 +69,7 @@ export default function WeeksScreen() {
         <ProgressBar value={countOf(focus) / fw.tasks.length} color={c.accent} track={c.inverseSoft} />
         <View style={[styles.head, { marginTop: Spacing.md }]}>
           <AppText variant="caption" color={c.inverseMuted}>
-            ทั้ง 12 สัปดาห์
+            {t('all_12')}
           </AppText>
           <AppText variant="label" color={c.onInverse}>
             {totalDone}/{total}
@@ -74,7 +78,7 @@ export default function WeeksScreen() {
         <ProgressBar value={totalDone / total} color={c.onInverse} track={c.inverseSoft} height={6} />
       </Card>
 
-      <SectionTitle title="ทุกสัปดาห์" right={<AppText variant="caption">แตะเพื่อเปิดดูงาน</AppText>} />
+      <SectionTitle title={t('all_weeks')} right={<AppText variant="caption">{t('tap_to_open')}</AppText>} />
       <QueryState loading={checks.isLoading} error={checks.error} />
 
       {WEEKS.map((w, i) => {
@@ -96,13 +100,13 @@ export default function WeeksScreen() {
                 {complete ? (
                   <Icon name="check" size={18} color={c.onPrimary} />
                 ) : (
-                  <AppText weight="semibold">{i + 1}</AppText>
+                  <AppText weight="medium">{i + 1}</AppText>
                 )}
               </View>
               <View style={{ flex: 1, minWidth: 0 }}>
                 <AppText variant="caption">
-                  {thaiShort(start)} – {thaiShort(addDays(start, 6))}
-                  {isNow ? ' · สัปดาห์นี้' : ''}
+                  {short(start)} – {short(addDays(start, 6))}
+                  {isNow ? ` · ${t('this_week')}` : ''}
                 </AppText>
                 <AppText weight="medium" numberOfLines={isOpen ? undefined : 1}>
                   {w.title}
@@ -120,7 +124,7 @@ export default function WeeksScreen() {
             </View>
             {isOpen ? (
               <View style={{ marginTop: Spacing.sm }}>
-                <Chip label={`เป้า: ${w.target}`} tone={isNow ? 'surface' : 'accent'} style={{ marginVertical: Spacing.sm }} />
+                <Chip label={t('target', { t: w.target })} tone={isNow ? 'surface' : 'accent'} style={{ marginVertical: Spacing.sm }} />
                 {w.tasks.map((t, j) => (
                   <CheckRow
                     key={ids[j]}
