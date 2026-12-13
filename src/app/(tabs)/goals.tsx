@@ -1,6 +1,17 @@
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
-import { AppText, Card, ProgressBar, QueryState, Screen, Stat } from '@/components/ui';
+import {
+  AppText,
+  Card,
+  Chip,
+  Icon,
+  PressableScale,
+  ProgressBar,
+  QueryState,
+  Screen,
+  SectionTitle,
+  Stat,
+} from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { GOAL, MILESTONES, type Milestone } from '@/data/roadmap';
 import { useTheme } from '@/hooks/use-theme';
@@ -23,66 +34,98 @@ export default function GoalsScreen() {
   const f = computeFigures(money.data);
   const deadline = settings.data?.deadline;
   const daysLeft = deadline ? Math.max(0, daysBetween(new Date(), parseDay(deadline))) : null;
+  const reachedCount = MILESTONES.filter((m) => progressOf(m, f, !!checks.data?.[m.id]).value >= 1).length;
 
   return (
     <Screen title="เป้าหมาย" subtitle="1,000,000 บาทก่อนวันเกิดปีที่ 24">
       <QueryState loading={money.isLoading} error={money.error ?? checks.error} />
 
-      <Card tone="primary">
-        <AppText variant="caption">เงินเก็บตอนนี้{f.netWorthIsDefault ? ' (ยอดเริ่มต้น)' : ''}</AppText>
-        <AppText variant="number">{baht(f.netWorth)}</AppText>
-        <AppText variant="caption" style={{ marginBottom: Spacing.sm }}>
-          {((f.netWorth / GOAL) * 100).toFixed(1)}% ของ 1,000,000
+      <Card tone="inverse">
+        <View style={styles.head}>
+          <AppText variant="caption" color={c.inverseMuted}>
+            เงินเก็บตอนนี้{f.netWorthIsDefault ? ' (ยอดเริ่มต้น)' : ''}
+          </AppText>
+          <Chip label={`${((f.netWorth / GOAL) * 100).toFixed(1)}%`} tone="inverse" />
+        </View>
+        <AppText variant="number" color={c.onInverse}>
+          {baht(f.netWorth)}
         </AppText>
-        <ProgressBar value={f.netWorth / GOAL} color={c.accent} height={10} />
-        <View style={styles.stats}>
-          <Stat label="วันที่เหลือ" value={daysLeft === null ? '–' : daysLeft.toLocaleString('en-US')} />
-          <Stat label="ธุรกิจสะสม" value={baht(f.bizTotal)} />
-          <Stat label="เดือนนี้" value={baht(f.thisMonth)} />
+        <AppText variant="caption" color={c.inverseMuted} style={{ marginBottom: Spacing.md }}>
+          จากเป้า {baht(GOAL)}
+        </AppText>
+        <ProgressBar value={f.netWorth / GOAL} color={c.accent} track={c.inverseSoft} height={12} />
+        <View style={[styles.stats, { borderTopColor: c.inverseSoft }]}>
+          <Stat
+            label="วันที่เหลือ"
+            value={daysLeft === null ? '–' : daysLeft.toLocaleString('en-US')}
+            color={c.onInverse}
+            sub={c.inverseMuted}
+          />
+          <Stat label="ธุรกิจสะสม" value={baht(f.bizTotal)} color={c.onInverse} sub={c.inverseMuted} />
+          <Stat label="เดือนนี้" value={baht(f.thisMonth)} color={c.onInverse} sub={c.inverseMuted} />
         </View>
       </Card>
 
-      <AppText variant="heading" style={{ marginBottom: Spacing.sm }}>
-        เป้าย่อย 12 ขั้น
-      </AppText>
-      <Card>
-        {MILESTONES.map((m, i) => {
-          const manualDone = !!checks.data?.[m.id];
-          const p = progressOf(m, f, manualDone);
-          const reached = p.value >= 1;
-          return (
-            <Pressable
-              key={m.id}
-              disabled={m.kind !== 'manual'}
-              onPress={() => toggle.mutate({ id: m.id, done: !manualDone })}
-              style={[styles.ms, { borderBottomColor: c.border, borderBottomWidth: i === MILESTONES.length - 1 ? 0 : StyleSheet.hairlineWidth }]}>
-              <View style={[styles.badge, { backgroundColor: reached ? c.primary : c.surfaceMuted }]}>
-                <AppText variant="caption" style={{ color: reached ? c.onPrimary : c.textSecondary, fontWeight: '700' }}>
-                  {reached ? '✓' : i + 1}
-                </AppText>
+      <SectionTitle
+        title="เป้าย่อย 12 ขั้น"
+        right={<Chip label={`ถึงแล้ว ${reachedCount}/${MILESTONES.length}`} tone={reachedCount ? 'success' : 'surface'} />}
+      />
+
+      {MILESTONES.map((m, i) => {
+        const manualDone = !!checks.data?.[m.id];
+        const p = progressOf(m, f, manualDone);
+        const reached = p.value >= 1;
+        const body = (
+          <>
+            <View style={styles.msHead}>
+              <View style={[styles.badge, { backgroundColor: reached ? c.accent : c.background }]}>
+                {reached ? (
+                  <Icon name="check" size={18} color={c.onAccent} />
+                ) : (
+                  <AppText weight="semibold">{i + 1}</AppText>
+                )}
               </View>
-              <View style={{ flex: 1, gap: 6 }}>
-                <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: Spacing.sm }}>
-                  <AppText style={{ flex: 1, fontWeight: '600' }}>{m.title}</AppText>
-                  <AppText variant="caption">{m.due}</AppText>
-                </View>
-                <ProgressBar value={p.value} height={6} />
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <AppText weight="medium">{m.title}</AppText>
                 <AppText variant="caption">
                   {m.kind === 'manual'
                     ? manualDone ? 'ทำได้แล้ว · แตะเพื่อยกเลิก' : 'แตะเมื่อทำได้แล้ว'
                     : `${baht(p.current)} / ${baht(m.target)}${m.kind === 'month' ? ' (เดือนที่ดีที่สุด)' : ''}`}
                 </AppText>
               </View>
-            </Pressable>
-          );
-        })}
-      </Card>
+              <Chip label={m.due} tone={reached ? 'success' : 'surface'} style={!reached && { backgroundColor: c.background }} />
+            </View>
+            {m.kind !== 'manual' ? (
+              <View style={{ marginTop: Spacing.md }}>
+                <ProgressBar value={p.value} height={6} color={reached ? c.accent : c.primary} />
+              </View>
+            ) : null}
+          </>
+        );
+        return (
+          <Card key={m.id} index={i} style={{ padding: Spacing.lg }}>
+            {m.kind === 'manual' ? (
+              <PressableScale
+                haptic
+                scaleTo={0.98}
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked: manualDone }}
+                onPress={() => toggle.mutate({ id: m.id, done: !manualDone })}>
+                {body}
+              </PressableScale>
+            ) : (
+              body
+            )}
+          </Card>
+        );
+      })}
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  stats: { flexDirection: 'row', gap: Spacing.md, marginTop: Spacing.lg },
-  ms: { flexDirection: 'row', gap: Spacing.md, paddingVertical: Spacing.md, alignItems: 'flex-start' },
-  badge: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.sm },
+  stats: { flexDirection: 'row', gap: Spacing.md, marginTop: Spacing.lg, paddingTop: Spacing.lg, borderTopWidth: StyleSheet.hairlineWidth },
+  msHead: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md },
+  badge: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
 });

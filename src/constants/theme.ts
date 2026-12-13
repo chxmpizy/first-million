@@ -1,44 +1,66 @@
-import { Platform } from 'react-native';
-
 /**
- * โทนสีสบายตา: เขียวเสจนุ่มๆ บนพื้นเทาอมเขียวอ่อน และสีทรายอุ่นสำหรับจุดที่ต้องการเน้น
+ * โทนโมโนโครม เทา–ดำ ตัดด้วยฟ้าพาสเทล: พื้นเทาเย็นอ่อน การ์ดขาวนวล
+ * การ์ดสีเข้มไว้เน้นข้อมูลสำคัญ และสีฟ้าอ่อนไว้บอกสิ่งที่เลือกหรือทำเสร็จ
  */
 export const Colors = {
   light: {
-    background: '#F5F7F4',
-    surface: '#FFFFFF',
-    surfaceMuted: '#EEF2EE',
-    text: '#1F2A25',
-    textSecondary: '#66746D',
-    border: '#E2E7E2',
-    primary: '#4E8A6C',
-    primarySoft: '#E1EEE6',
+    background: '#E9EAED',
+    surface: '#F8F8F9',
+    surfaceMuted: '#DEDFE3',
+    text: '#161618',
+    textSecondary: '#6D6E74',
+    border: '#D3D4D9',
+    /** ปุ่มหลัก / สิ่งที่ถูกเลือก (ดำ) */
+    primary: '#1D1D1F',
     onPrimary: '#FFFFFF',
-    accent: '#D9A93F',
-    accentSoft: '#F7EDD6',
-    danger: '#C0564E',
+    /** การ์ดสีเข้ม */
+    inverse: '#26262A',
+    onInverse: '#FFFFFF',
+    inverseMuted: '#A3A4AB',
+    inverseSoft: '#38383D',
+    /** ฟ้าพาสเทล */
+    accent: '#A8CBF3',
+    accentSoft: '#D6E6F8',
+    onAccent: '#14243A',
+    success: '#2F8F4E',
+    successSoft: '#D5F3DA',
+    danger: '#D9534B',
   },
   dark: {
-    background: '#111614',
-    surface: '#19201D',
-    surfaceMuted: '#202824',
-    text: '#E5ECE8',
-    textSecondary: '#97A59E',
-    border: '#27312C',
-    primary: '#7DBE9C',
-    primarySoft: '#21332A',
-    onPrimary: '#0E1512',
-    accent: '#E2B95C',
-    accentSoft: '#3A3120',
-    danger: '#E58A82',
+    background: '#0E0E10',
+    surface: '#1B1B1E',
+    surfaceMuted: '#2A2A2E',
+    text: '#F3F3F5',
+    textSecondary: '#9A9BA2',
+    border: '#2E2E33',
+    primary: '#F3F3F5',
+    onPrimary: '#121214',
+    inverse: '#26262B',
+    onInverse: '#FFFFFF',
+    inverseMuted: '#9A9BA2',
+    inverseSoft: '#36363C',
+    accent: '#A8CBF3',
+    accentSoft: '#22303F',
+    onAccent: '#14243A',
+    success: '#7FD69A',
+    successSoft: '#1E3326',
+    danger: '#F08A83',
   },
 } as const;
 
 export type ThemeColors = { [K in keyof typeof Colors.light]: string };
 
 export const Spacing = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 } as const;
-export const Radius = { sm: 8, md: 12, lg: 16, pill: 999 } as const;
+export const Radius = { sm: 12, md: 18, lg: 28, pill: 999 } as const;
 
-/** ระยะเผื่อด้านล่างไม่ให้เนื้อหาโดนแถบแท็บบัง */
-export const BottomTabInset = Platform.select({ ios: 56, android: 88 }) ?? 0;
-export const MaxContentWidth = 720;
+/** ฟอนต์ Prompt (ไทย + อังกฤษ) */
+export const Fonts = {
+  regular: 'Prompt_400Regular',
+  medium: 'Prompt_500Medium',
+  semibold: 'Prompt_600SemiBold',
+  italic: 'Prompt_500Medium_Italic',
+} as const;
+
+/** ระยะเผื่อด้านล่างไม่ให้เนื้อหาโดนแถบเมนูลอยบัง */
+export const BottomTabInset = 96;
+export const MaxContentWidth = 560;

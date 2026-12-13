@@ -1,38 +1,140 @@
 import * as Haptics from 'expo-haptics';
-import type { ReactNode } from 'react';
+import { SymbolView } from 'expo-symbols';
+import { useEffect, type ReactNode } from 'react';
 import {
   ActivityIndicator,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   View,
+  type PressableProps,
   type StyleProp,
+  type TextInputProps,
   type TextProps,
+  type TextStyle,
   type ViewStyle,
 } from 'react-native';
+import Animated, {
+  FadeInDown,
+  LinearTransition,
+  useAnimatedStyle,
+  useSharedValue,
+  withSpring,
+  withTiming,
+} from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { BottomTabInset, MaxContentWidth, Radius, Spacing } from '@/constants/theme';
+import { BottomTabInset, Fonts, MaxContentWidth, Radius, Spacing, type ThemeColors } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+
+/* ---------- ไอคอน (SF Symbols บน iOS, Material Symbols บน Android/เว็บ) ---------- */
+
+const ICONS = {
+  home: ['house.fill', 'home'],
+  weeks: ['checklist', 'checklist'],
+  goals: ['flag.fill', 'flag'],
+  money: ['banknote.fill', 'payments'],
+  plan: ['map.fill', 'map'],
+  check: ['checkmark', 'check'],
+  chevronDown: ['chevron.down', 'expand_more'],
+  chevronRight: ['chevron.right', 'chevron_right'],
+  arrowOut: ['arrow.up.right', 'arrow_outward'],
+  arrowRight: ['arrow.right', 'arrow_forward'],
+  flame: ['flame.fill', 'local_fire_department'],
+  clock: ['clock', 'schedule'],
+  calendar: ['calendar', 'calendar_month'],
+  hourglass: ['hourglass', 'hourglass_empty'],
+  sparkles: ['sparkles', 'auto_awesome'],
+  logout: ['rectangle.portrait.and.arrow.right', 'logout'],
+  plus: ['plus', 'add'],
+  wallet: ['wallet.bifold.fill', 'account_balance_wallet'],
+  chart: ['chart.bar.fill', 'bar_chart'],
+  shield: ['shield.lefthalf.filled', 'shield'],
+} as const;
+export type IconName = keyof typeof ICONS;
+
+export function Icon({ name, size = 22, color }: { name: IconName; size?: number; color?: string }) {
+  const c = useTheme();
+  const [ios, md] = ICONS[name];
+  return (
+    <SymbolView
+      name={{ ios, android: md, web: md }}
+      size={size}
+      tintColor={color ?? c.text}
+      weight="medium"
+      fallback={<View style={{ width: size, height: size }} />}
+    />
+  );
+}
 
 /* ---------- ตัวอักษร ---------- */
 
-type Variant = 'title' | 'heading' | 'body' | 'caption' | 'number';
+type Variant = 'display' | 'title' | 'heading' | 'body' | 'caption' | 'label' | 'number';
+type Weight = 'regular' | 'medium' | 'semibold';
 
 export function AppText({
   variant = 'body',
   muted,
+  weight,
+  color,
   style,
   ...rest
-}: TextProps & { variant?: Variant; muted?: boolean }) {
+}: TextProps & { variant?: Variant; muted?: boolean; weight?: Weight; color?: string }) {
   const c = useTheme();
   return (
     <Text
-      style={[styles[variant], { color: muted || variant === 'caption' ? c.textSecondary : c.text }, style]}
+      style={[
+        styles[variant],
+        { color: color ?? (muted || variant === 'caption' ? c.textSecondary : c.text) },
+        weight && { fontFamily: Fonts[weight] },
+        style,
+      ]}
       {...rest}
     />
+  );
+}
+
+/* ---------- ปุ่มกดแล้วยุบนุ่มๆ ---------- */
+
+export function PressableScale({
+  children,
+  style,
+  haptic,
+  scaleTo = 0.96,
+  onPressIn,
+  onPressOut,
+  onPress,
+  ...rest
+}: Omit<PressableProps, 'style' | 'children'> & {
+  children: ReactNode;
+  style?: StyleProp<ViewStyle>;
+  haptic?: boolean;
+  scaleTo?: number;
+}) {
+  const s = useSharedValue(1);
+  const a = useAnimatedStyle(() => ({ transform: [{ scale: s.value }] }));
+  // ค่าที่กำหนดขนาดในแถว/คอลัมน์ต้องอยู่ที่ตัวนอก
+  const { flex, alignSelf, flexGrow, flexShrink, flexBasis, ...inner } = StyleSheet.flatten(style) ?? {};
+  return (
+    <Pressable
+      {...rest}
+      style={{ flex, alignSelf, flexGrow, flexShrink, flexBasis }}
+      onPressIn={(e) => {
+        s.value = withTiming(scaleTo, { duration: 90 });
+        onPressIn?.(e);
+      }}
+      onPressOut={(e) => {
+        s.value = withSpring(1, { damping: 14, stiffness: 260 });
+        onPressOut?.(e);
+      }}
+      onPress={(e) => {
+        if (haptic) Haptics.selectionAsync().catch(() => {});
+        onPress?.(e);
+      }}>
+      <Animated.View style={[inner, flex !== undefined && styles.fillOuter, a]}>{children}</Animated.View>
+    </Pressable>
   );
 }
 
@@ -41,10 +143,16 @@ export function AppText({
 export function Screen({
   title,
   subtitle,
+  header,
+  right,
   children,
 }: {
-  title: string;
+  title?: string;
   subtitle?: string;
+  /** ใช้แทนหัวข้อปกติ */
+  header?: ReactNode;
+  /** ปุ่มวงกลมมุมขวาบน */
+  right?: ReactNode;
   children: ReactNode;
 }) {
   const c = useTheme();
@@ -52,17 +160,22 @@ export function Screen({
   return (
     <ScrollView
       style={{ flex: 1, backgroundColor: c.background }}
+      showsVerticalScrollIndicator={false}
       contentContainerStyle={{
-        // บนเว็บ แถบแท็บลอยอยู่ด้านบน จึงเว้นที่ให้
-        paddingTop: insets.top + Spacing.lg + (Platform.OS === 'web' ? 64 : 0),
+        paddingTop: insets.top + Spacing.lg,
         paddingBottom: insets.bottom + BottomTabInset + Spacing.xl,
         paddingHorizontal: Spacing.lg,
       }}>
       <View style={styles.content}>
-        <View style={{ marginBottom: Spacing.lg }}>
-          <AppText variant="title">{title}</AppText>
-          {subtitle ? <AppText muted style={{ marginTop: Spacing.xs }}>{subtitle}</AppText> : null}
-        </View>
+        {header ?? (
+          <View style={styles.header}>
+            <View style={{ flex: 1 }}>
+              {title ? <AppText variant="title">{title}</AppText> : null}
+              {subtitle ? <AppText muted style={{ marginTop: 2 }}>{subtitle}</AppText> : null}
+            </View>
+            {right}
+          </View>
+        )}
         {children}
       </View>
     </ScrollView>
@@ -71,37 +184,161 @@ export function Screen({
 
 /* ---------- การ์ด ---------- */
 
+export type Tone = 'surface' | 'inverse' | 'accent' | 'muted' | 'success';
+
+export function toneColors(c: ThemeColors, tone: Tone) {
+  switch (tone) {
+    case 'inverse':
+      return { bg: c.inverse, fg: c.onInverse, sub: c.inverseMuted, track: c.inverseSoft };
+    case 'accent':
+      return { bg: c.accentSoft, fg: c.text, sub: c.textSecondary, track: c.surface };
+    case 'success':
+      return { bg: c.successSoft, fg: c.text, sub: c.textSecondary, track: c.surface };
+    case 'muted':
+      return { bg: c.surfaceMuted, fg: c.text, sub: c.textSecondary, track: c.surface };
+    default:
+      return { bg: c.surface, fg: c.text, sub: c.textSecondary, track: c.surfaceMuted };
+  }
+}
+
 export function Card({
   children,
   style,
   tone = 'surface',
+  index = 0,
 }: {
   children: ReactNode;
   style?: StyleProp<ViewStyle>;
-  tone?: 'surface' | 'primary' | 'muted';
+  tone?: Tone;
+  /** ลำดับการ์ด ใช้หน่วงแอนิเมชันตอนเปิดหน้า */
+  index?: number;
 }) {
   const c = useTheme();
-  const bg = tone === 'primary' ? c.primarySoft : tone === 'muted' ? c.surfaceMuted : c.surface;
   return (
-    <View
-      style={[
-        styles.card,
-        { backgroundColor: bg, borderColor: tone === 'surface' ? c.border : 'transparent' },
-        style,
-      ]}>
+    <Animated.View
+      entering={FadeInDown.duration(380).delay(Math.min(index, 8) * 50)}
+      layout={LinearTransition.duration(240)}
+      style={[styles.card, { backgroundColor: toneColors(c, tone).bg }, style]}>
       {children}
-    </View>
+    </Animated.View>
+  );
+}
+
+/* ---------- ปุ่มวงกลม ---------- */
+
+export function IconButton({
+  icon,
+  onPress,
+  label,
+  tone = 'surface',
+  size = 48,
+}: {
+  icon: IconName;
+  onPress?: () => void;
+  label: string;
+  tone?: 'surface' | 'inverse' | 'primary' | 'accent';
+  size?: number;
+}) {
+  const c = useTheme();
+  const bg = tone === 'primary' ? c.primary : tone === 'inverse' ? c.inverseSoft : tone === 'accent' ? c.accent : c.surface;
+  const fg = tone === 'primary' ? c.onPrimary : tone === 'inverse' ? c.onInverse : tone === 'accent' ? c.onAccent : c.text;
+  return (
+    <PressableScale
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={onPress}
+      haptic
+      scaleTo={0.9}
+      style={[styles.iconButton, { width: size, height: size, backgroundColor: bg }]}>
+      <Icon name={icon} size={size * 0.42} color={fg} />
+    </PressableScale>
+  );
+}
+
+/* ---------- ชิป ---------- */
+
+export function Chip({
+  label,
+  selected,
+  onPress,
+  tone = 'surface',
+  style,
+}: {
+  label: string;
+  selected?: boolean;
+  onPress?: () => void;
+  tone?: 'surface' | 'success' | 'accent' | 'inverse';
+  style?: StyleProp<ViewStyle>;
+}) {
+  const c = useTheme();
+  const bg = selected
+    ? c.primary
+    : tone === 'success' ? c.successSoft : tone === 'accent' ? c.accentSoft : tone === 'inverse' ? c.inverseSoft : c.surface;
+  const fg = selected
+    ? c.onPrimary
+    : tone === 'success' ? c.success : tone === 'accent' ? c.onAccent : tone === 'inverse' ? c.onInverse : c.text;
+  const body = (
+    <AppText variant="label" color={fg} numberOfLines={1}>
+      {label}
+    </AppText>
+  );
+  if (!onPress) return <View style={[styles.chip, { backgroundColor: bg }, style]}>{body}</View>;
+  return (
+    <PressableScale
+      accessibilityRole="button"
+      accessibilityState={{ selected }}
+      onPress={onPress}
+      haptic
+      style={[styles.chip, { backgroundColor: bg }, style]}>
+      {body}
+    </PressableScale>
   );
 }
 
 /* ---------- แถบความคืบหน้า ---------- */
 
-export function ProgressBar({ value, color, height = 8 }: { value: number; color?: string; height?: number }) {
+export function ProgressBar({
+  value,
+  color,
+  track,
+  height = 10,
+}: {
+  value: number;
+  color?: string;
+  track?: string;
+  height?: number;
+}) {
   const c = useTheme();
   const pct = Math.max(0, Math.min(1, value)) * 100;
+  const w = useSharedValue(pct);
+  useEffect(() => {
+    w.value = withTiming(pct, { duration: 500 });
+  }, [pct, w]);
+  const a = useAnimatedStyle(() => ({ width: `${w.value}%` }));
   return (
-    <View style={{ height, borderRadius: height, backgroundColor: c.surfaceMuted, overflow: 'hidden' }}>
-      <View style={{ width: `${pct}%`, height: '100%', borderRadius: height, backgroundColor: color ?? c.primary }} />
+    <View style={{ height, borderRadius: height, backgroundColor: track ?? c.surfaceMuted, overflow: 'hidden' }}>
+      <Animated.View style={[{ height: '100%', borderRadius: height, backgroundColor: color ?? c.primary }, a]} />
+    </View>
+  );
+}
+
+/* ---------- ช่องติ๊ก ---------- */
+
+export function CheckCircle({ checked, size = 28 }: { checked: boolean; size?: number }) {
+  const c = useTheme();
+  return (
+    <View
+      style={{
+        width: size,
+        height: size,
+        borderRadius: size / 2,
+        borderWidth: checked ? 0 : 1.5,
+        borderColor: c.border,
+        backgroundColor: checked ? c.accent : 'transparent',
+        alignItems: 'center',
+        justifyContent: 'center',
+      }}>
+      {checked ? <Icon name="check" size={size * 0.55} color={c.onAccent} /> : null}
     </View>
   );
 }
@@ -115,56 +352,63 @@ export function CheckRow({
   hint,
   leading,
   last,
+  tile,
 }: {
   checked: boolean;
   onToggle: () => void;
   title: string;
   hint?: string;
+  /** ป้ายเล็กด้านหน้า เช่น ช่วงเวลา */
   leading?: string;
   last?: boolean;
+  /** แสดงเป็นแผ่นมนแยกแต่ละแถว */
+  tile?: boolean;
 }) {
   const c = useTheme();
   return (
-    <Pressable
+    <PressableScale
       accessibilityRole="checkbox"
       accessibilityState={{ checked }}
-      onPress={() => {
-        Haptics.selectionAsync().catch(() => {});
-        onToggle();
-      }}
-      style={({ pressed }) => [
+      haptic
+      scaleTo={0.98}
+      onPress={onToggle}
+      style={[
         styles.row,
-        { borderBottomColor: c.border, borderBottomWidth: last ? 0 : StyleSheet.hairlineWidth, opacity: pressed ? 0.6 : 1 },
+        tile
+          ? { backgroundColor: c.surface, borderRadius: Radius.md, padding: Spacing.md, marginBottom: Spacing.sm }
+          : { borderBottomColor: c.border, borderBottomWidth: last ? 0 : StyleSheet.hairlineWidth },
       ]}>
-      <View
-        style={[
-          styles.box,
-          { borderColor: checked ? c.primary : c.textSecondary, backgroundColor: checked ? c.primary : 'transparent' },
-        ]}>
-        {checked ? <Text style={{ color: c.onPrimary, fontSize: 14, fontWeight: '700' }}>✓</Text> : null}
-      </View>
-      {leading ? (
-        <AppText style={[styles.leading, { color: c.primary }]}>{leading}</AppText>
-      ) : null}
-      <View style={{ flex: 1 }}>
-        <AppText style={checked ? { color: c.textSecondary, textDecorationLine: 'line-through' } : undefined}>
+      <View style={{ flex: 1, gap: 4 }}>
+        {leading ? (
+          <View style={[styles.leading, { backgroundColor: checked ? c.accentSoft : c.background }]}>
+            <AppText variant="label" color={checked ? c.onAccent : c.textSecondary}>
+              {leading}
+            </AppText>
+          </View>
+        ) : null}
+        <AppText
+          weight="medium"
+          style={checked ? { color: c.textSecondary, textDecorationLine: 'line-through' } : undefined}>
           {title}
         </AppText>
         {hint ? <AppText variant="caption">{hint}</AppText> : null}
       </View>
-    </Pressable>
+      <CheckCircle checked={checked} />
+    </PressableScale>
   );
 }
 
 /* ---------- ตัวเลขสรุป ---------- */
 
-export function Stat({ label, value }: { label: string; value: string }) {
+export function Stat({ label, value, color, sub }: { label: string; value: string; color?: string; sub?: string }) {
   return (
-    <View style={{ flex: 1 }}>
-      <AppText variant="heading" numberOfLines={1} adjustsFontSizeToFit>
+    <View style={{ flex: 1, minWidth: 0 }}>
+      <AppText variant="heading" weight="semibold" color={color} numberOfLines={1} adjustsFontSizeToFit>
         {value}
       </AppText>
-      <AppText variant="caption">{label}</AppText>
+      <AppText variant="caption" color={sub}>
+        {label}
+      </AppText>
     </View>
   );
 }
@@ -177,28 +421,94 @@ export function Button({
   kind = 'primary',
   loading,
   disabled,
+  icon,
 }: {
   label: string;
   onPress: () => void;
-  kind?: 'primary' | 'ghost' | 'danger';
+  kind?: 'primary' | 'secondary' | 'danger';
   loading?: boolean;
   disabled?: boolean;
+  icon?: IconName;
 }) {
   const c = useTheme();
-  const bg = kind === 'primary' ? c.primary : 'transparent';
-  const fg = kind === 'primary' ? c.onPrimary : kind === 'danger' ? c.danger : c.primary;
+  const bg = kind === 'primary' ? c.primary : c.surface;
+  const fg = kind === 'primary' ? c.onPrimary : kind === 'danger' ? c.danger : c.text;
   return (
-    <Pressable
+    <PressableScale
       accessibilityRole="button"
       disabled={disabled || loading}
       onPress={onPress}
-      style={({ pressed }) => [
-        styles.button,
-        { backgroundColor: bg, opacity: disabled ? 0.5 : pressed ? 0.75 : 1 },
-        kind !== 'primary' && { borderWidth: 1, borderColor: c.border },
-      ]}>
-      {loading ? <ActivityIndicator color={fg} /> : <Text style={[styles.buttonText, { color: fg }]}>{label}</Text>}
-    </Pressable>
+      haptic
+      style={[styles.button, { backgroundColor: bg, opacity: disabled ? 0.4 : 1 }]}>
+      {loading ? (
+        <ActivityIndicator color={fg} />
+      ) : (
+        <>
+          <Text style={[styles.buttonText, { color: fg }]}>{label}</Text>
+          {icon ? <Icon name={icon} size={18} color={fg} /> : null}
+        </>
+      )}
+    </PressableScale>
+  );
+}
+
+/* ---------- ช่องกรอก ---------- */
+
+export function Field({ style, ...rest }: TextInputProps & { style?: StyleProp<TextStyle> }) {
+  const c = useTheme();
+  return (
+    <TextInput
+      placeholderTextColor={c.textSecondary}
+      style={[styles.field, { backgroundColor: c.background, color: c.text }, style]}
+      {...rest}
+    />
+  );
+}
+
+/* ---------- ตัวเลือกแบบแบ่งช่อง ---------- */
+
+export function Segmented<T extends string>({
+  options,
+  value,
+  onChange,
+}: {
+  options: { value: T; label: string }[];
+  value: T;
+  onChange: (v: T) => void;
+}) {
+  const c = useTheme();
+  return (
+    <View style={[styles.segment, { backgroundColor: c.background }]}>
+      {options.map((o) => {
+        const on = o.value === value;
+        return (
+          <PressableScale
+            key={o.value}
+            onPress={() => onChange(o.value)}
+            accessibilityRole="button"
+            accessibilityState={{ selected: on }}
+            haptic
+            style={[styles.segItem, on && { backgroundColor: c.primary }]}>
+            <AppText variant="label" color={on ? c.onPrimary : c.textSecondary}>
+              {o.label}
+            </AppText>
+          </PressableScale>
+        );
+      })}
+    </View>
+  );
+}
+
+/* ---------- หัวข้อส่วน ---------- */
+
+export function SectionTitle({ title, right }: { title: string; right?: ReactNode }) {
+  return (
+    <View style={styles.section}>
+      <AppText variant="heading" weight="semibold" style={{ flex: 1 }}>
+        {title}
+      </AppText>
+      {right}
+    </View>
   );
 }
 
@@ -206,27 +516,44 @@ export function Button({
 
 export function QueryState({ loading, error }: { loading: boolean; error: Error | null }) {
   const c = useTheme();
-  if (loading) return <ActivityIndicator color={c.primary} style={{ marginVertical: Spacing.lg }} />;
+  if (loading) return <ActivityIndicator color={c.text} style={{ marginVertical: Spacing.lg }} />;
   if (error)
     return (
-      <Card tone="muted" style={{ marginBottom: Spacing.lg }}>
-        <AppText style={{ color: c.danger }}>โหลดข้อมูลไม่สำเร็จ: {error.message}</AppText>
+      <Card tone="muted">
+        <AppText color={c.danger}>โหลดข้อมูลไม่สำเร็จ: {error.message}</AppText>
       </Card>
     );
   return null;
 }
 
 const styles = StyleSheet.create({
-  title: { fontSize: 30, lineHeight: 38, fontWeight: '700', letterSpacing: -0.3 },
-  heading: { fontSize: 18, lineHeight: 26, fontWeight: '600' },
-  body: { fontSize: 16, lineHeight: 24 },
-  caption: { fontSize: 13, lineHeight: 19 },
-  number: { fontSize: 36, lineHeight: 44, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  display: { fontFamily: Fonts.semibold, fontSize: 34, lineHeight: 46, letterSpacing: -0.6 },
+  title: { fontFamily: Fonts.semibold, fontSize: 28, lineHeight: 40, letterSpacing: -0.4 },
+  heading: { fontFamily: Fonts.medium, fontSize: 18, lineHeight: 28 },
+  body: { fontFamily: Fonts.regular, fontSize: 15, lineHeight: 23 },
+  caption: { fontFamily: Fonts.regular, fontSize: 13, lineHeight: 19 },
+  label: { fontFamily: Fonts.medium, fontSize: 13, lineHeight: 18 },
+  number: { fontFamily: Fonts.semibold, fontSize: 36, lineHeight: 48, letterSpacing: -0.8, fontVariant: ['tabular-nums'] },
+  fillOuter: { flexGrow: 0, flexShrink: 0, flexBasis: 'auto' },
   content: { width: '100%', maxWidth: MaxContentWidth, alignSelf: 'center' },
-  card: { borderRadius: Radius.lg, padding: Spacing.lg, borderWidth: StyleSheet.hairlineWidth, marginBottom: Spacing.lg },
-  row: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.md, paddingVertical: Spacing.md },
-  box: { width: 24, height: 24, borderRadius: 7, borderWidth: 2, alignItems: 'center', justifyContent: 'center', marginTop: 1 },
-  leading: { width: 64, fontWeight: '600', fontVariant: ['tabular-nums'] },
-  button: { minHeight: 48, borderRadius: Radius.md, alignItems: 'center', justifyContent: 'center', paddingHorizontal: Spacing.lg },
-  buttonText: { fontSize: 16, fontWeight: '600' },
+  header: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, marginBottom: Spacing.xl },
+  card: { borderRadius: Radius.lg, padding: Spacing.lg + 4, marginBottom: Spacing.md },
+  iconButton: { borderRadius: Radius.pill, alignItems: 'center', justifyContent: 'center' },
+  chip: { borderRadius: Radius.pill, paddingHorizontal: 14, paddingVertical: 7, alignSelf: 'flex-start' },
+  row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, paddingVertical: Spacing.md },
+  leading: { alignSelf: 'flex-start', borderRadius: Radius.pill, paddingHorizontal: 10, paddingVertical: 2 },
+  button: {
+    minHeight: 54,
+    borderRadius: Radius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexDirection: 'row',
+    gap: Spacing.sm,
+    paddingHorizontal: Spacing.xl,
+  },
+  buttonText: { fontFamily: Fonts.medium, fontSize: 16 },
+  field: { borderRadius: Radius.md, paddingHorizontal: Spacing.lg, minHeight: 52, fontSize: 16, fontFamily: Fonts.regular },
+  segment: { flexDirection: 'row', borderRadius: Radius.pill, padding: 4, gap: 4 },
+  segItem: { flex: 1, alignItems: 'center', paddingVertical: 10, borderRadius: Radius.pill },
+  section: { flexDirection: 'row', alignItems: 'center', marginTop: Spacing.md, marginBottom: Spacing.md },
 });

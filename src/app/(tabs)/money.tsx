@@ -1,29 +1,44 @@
 import { useState } from 'react';
-import { Alert, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { Alert, Platform, StyleSheet, View } from 'react-native';
 
-import { AppText, Button, Card, QueryState, Screen } from '@/components/ui';
-import { Radius, Spacing } from '@/constants/theme';
+import {
+  AppText,
+  Button,
+  Card,
+  Field,
+  Icon,
+  PressableScale,
+  QueryState,
+  Screen,
+  SectionTitle,
+  Segmented,
+  Stat,
+  type IconName,
+} from '@/components/ui';
+import { Fonts, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { baht, isValidDay, toDay } from '@/lib/date';
+import { baht, isValidDay, parseDay, thaiShort, toDay } from '@/lib/date';
+import { computeFigures } from '@/lib/figures';
 import { useAddMoney, useDeleteMoney, useMoney, type MoneyKind } from '@/lib/queries';
 
-const KINDS: { value: MoneyKind; label: string }[] = [
-  { value: 'biz', label: 'ธุรกิจ' },
-  { value: 'job', label: 'เงินเดือน' },
-  { value: 'nw', label: 'ยอดเงินเก็บ' },
+const KINDS: { value: MoneyKind; label: string; icon: IconName }[] = [
+  { value: 'biz', label: 'ธุรกิจ', icon: 'chart' },
+  { value: 'job', label: 'เงินเดือน', icon: 'money' },
+  { value: 'nw', label: 'ยอดเงินเก็บ', icon: 'wallet' },
 ];
 function notify(title: string, message: string) {
   if (Platform.OS === 'web') window.alert(`${title}\n${message}`);
   else Alert.alert(title, message);
 }
 
-const kindLabel = (k: MoneyKind) => KINDS.find((x) => x.value === k)?.label ?? k;
+const kindOf = (k: MoneyKind) => KINDS.find((x) => x.value === k) ?? KINDS[0];
 
 export default function MoneyScreen() {
   const c = useTheme();
   const money = useMoney();
   const add = useAddMoney();
   const del = useDeleteMoney();
+  const f = computeFigures(money.data);
 
   const [kind, setKind] = useState<MoneyKind>('biz');
   const [amount, setAmount] = useState('');
@@ -59,103 +74,126 @@ export default function MoneyScreen() {
     ]);
   }
 
-  const input = [styles.input, { borderColor: c.border, color: c.text, backgroundColor: c.background }];
+  const tint = (k: MoneyKind) =>
+    k === 'biz' ? { bg: c.accent, fg: c.onAccent } : k === 'job' ? { bg: c.successSoft, fg: c.success } : { bg: c.background, fg: c.text };
 
   return (
-    <Screen title="เงิน" subtitle="บันทึกทุกครั้งที่เงินเข้า และอัปเดตยอดเงินเก็บเดือนละครั้ง">
-      <Card>
-        <View style={[styles.segment, { backgroundColor: c.surfaceMuted }]}>
-          {KINDS.map((k) => {
-            const on = k.value === kind;
-            return (
-              <Pressable
-                key={k.value}
-                onPress={() => setKind(k.value)}
-                accessibilityRole="button"
-                accessibilityState={{ selected: on }}
-                style={[styles.segItem, on && { backgroundColor: c.surface }]}>
-                <AppText style={{ fontWeight: on ? '600' : '400', color: on ? c.text : c.textSecondary }}>
-                  {k.label}
-                </AppText>
-              </Pressable>
-            );
-          })}
+    <Screen title="เงิน" subtitle="บันทึกทุกครั้งที่เงินเข้า อัปเดตยอดเงินเก็บเดือนละครั้ง">
+      <Card tone="inverse">
+        <AppText variant="caption" color={c.inverseMuted}>
+          รายได้เดือนนี้
+        </AppText>
+        <AppText variant="number" color={c.onInverse}>
+          {baht(f.thisMonth)}
+        </AppText>
+        <View style={[styles.stats, { borderTopColor: c.inverseSoft }]}>
+          <Stat label="ธุรกิจสะสม" value={baht(f.bizTotal)} color={c.onInverse} sub={c.inverseMuted} />
+          <Stat label="เดือนที่ดีที่สุด" value={baht(f.bestMonth)} color={c.onInverse} sub={c.inverseMuted} />
+          <Stat label="เงินเก็บ" value={baht(f.netWorth)} color={c.onInverse} sub={c.inverseMuted} />
         </View>
+      </Card>
 
-        <View style={{ gap: Spacing.md, marginTop: Spacing.md }}>
-          <TextInput
-            style={[input, { fontSize: 22, fontWeight: '600' }]}
-            placeholder="จำนวนเงิน (บาท)"
-            placeholderTextColor={c.textSecondary}
+      <Card index={1}>
+        <AppText weight="semibold" style={{ marginBottom: Spacing.md }}>
+          บันทึกรายการ
+        </AppText>
+        <Segmented options={KINDS} value={kind} onChange={setKind} />
+        <View style={{ gap: Spacing.sm, marginTop: Spacing.md }}>
+          <Field
+            style={{ fontSize: 26, fontFamily: Fonts.semibold, minHeight: 64 }}
+            placeholder="฿ 0"
             keyboardType="decimal-pad"
             value={amount}
             onChangeText={setAmount}
           />
-          <View style={{ flexDirection: 'row', gap: Spacing.md }}>
-            <TextInput
-              style={[input, { flex: 1, minWidth: 0 }]}
+          <View style={{ flexDirection: 'row', gap: Spacing.sm }}>
+            <Field
+              style={{ flex: 1, minWidth: 0 }}
               placeholder="YYYY-MM-DD"
-              placeholderTextColor={c.textSecondary}
               value={day}
               onChangeText={setDay}
               autoCorrect={false}
             />
-            <TextInput
-              style={[input, { flex: 1.4, minWidth: 0 }]}
+            <Field
+              style={{ flex: 1.4, minWidth: 0 }}
               placeholder="โน้ต"
-              placeholderTextColor={c.textSecondary}
               maxLength={120}
               value={note}
               onChangeText={setNote}
             />
           </View>
-          {!isValidDay(day) ? <AppText variant="caption" style={{ color: c.danger }}>วันที่ต้องเป็นรูปแบบ YYYY-MM-DD</AppText> : null}
-          <Button label="บันทึก" onPress={save} loading={add.isPending} disabled={!valid} />
+          {!isValidDay(day) ? (
+            <AppText variant="caption" color={c.danger}>
+              วันที่ต้องเป็นรูปแบบ YYYY-MM-DD
+            </AppText>
+          ) : null}
+          <View style={{ marginTop: Spacing.xs }}>
+            <Button label="บันทึก" icon="plus" onPress={save} loading={add.isPending} disabled={!valid} />
+          </View>
         </View>
       </Card>
 
-      <Card tone="muted">
-        <AppText variant="heading">กติกาแบ่งเงิน</AppText>
+      <Card tone="accent" index={2}>
+        <AppText weight="semibold" style={{ marginBottom: Spacing.xs }}>
+          กติกาแบ่งเงิน
+        </AppText>
         <AppText muted>
-          ตอนยังเรียน: เก็บ 80% · ใช้ 20% {'\n'}หลังเรียนจบ: เก็บ 60% · ภาษีและเครื่องมือ 10% · ใช้จ่าย 30%{'\n'}
+          ตอนยังเรียน: เก็บ 80% · ใช้ 20%{'\n'}หลังเรียนจบ: เก็บ 60% · ภาษีและเครื่องมือ 10% · ใช้จ่าย 30%{'\n'}
           เงินที่ต้องใช้ภายใน 2 ปี เก็บในกองทุนตลาดเงินหรือเงินฝากดอกสูง
         </AppText>
       </Card>
 
-      <AppText variant="heading" style={{ marginBottom: Spacing.sm }}>
-        รายการล่าสุด
-      </AppText>
+      <SectionTitle
+        title="รายการล่าสุด"
+        right={money.data?.length ? <AppText variant="caption">กดค้างเพื่อลบ</AppText> : undefined}
+      />
       <QueryState loading={money.isLoading} error={money.error} />
-      <Card style={{ paddingVertical: Spacing.xs }}>
-        {money.data?.length ? (
-          money.data.map((e, i) => (
-            <Pressable
+      {money.data?.length ? (
+        money.data.map((e) => {
+          const k = kindOf(e.kind);
+          const t = tint(e.kind);
+          return (
+            <PressableScale
               key={e.id}
-              onLongPress={() => confirmDelete(e.id, `${kindLabel(e.kind)} ${baht(e.amount)} · ${e.day}`)}
-              style={[styles.entry, { borderBottomColor: c.border, borderBottomWidth: i === money.data.length - 1 ? 0 : StyleSheet.hairlineWidth }]}>
-              <View style={{ flex: 1 }}>
-                <AppText>{kindLabel(e.kind)}{e.note ? ` · ${e.note}` : ''}</AppText>
-                <AppText variant="caption">{e.day}</AppText>
+              scaleTo={0.98}
+              onLongPress={() => confirmDelete(e.id, `${k.label} ${baht(e.amount)} · ${e.day}`)}
+              style={[styles.entry, { backgroundColor: c.surface }]}>
+              <View style={[styles.entryIcon, { backgroundColor: t.bg }]}>
+                <Icon name={k.icon} size={20} color={t.fg} />
               </View>
-              <AppText style={{ fontWeight: '600', fontVariant: ['tabular-nums'], color: e.kind === 'nw' ? c.accent : c.primary }}>
-                {e.kind === 'nw' ? '' : '+'}{baht(e.amount)}
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <AppText weight="medium" numberOfLines={1}>
+                  {k.label}
+                  {e.note ? ` · ${e.note}` : ''}
+                </AppText>
+                <AppText variant="caption">{isValidDay(e.day) ? thaiShort(parseDay(e.day)) : e.day}</AppText>
+              </View>
+              <AppText weight="semibold" style={{ fontVariant: ['tabular-nums'] }}>
+                {e.kind === 'nw' ? '' : '+'}
+                {baht(e.amount)}
               </AppText>
-            </Pressable>
-          ))
-        ) : (
-          <AppText muted style={{ paddingVertical: Spacing.md }}>
-            ยังไม่มีรายการ เริ่มจากเลือก "ยอดเงินเก็บ" แล้วใส่ยอดปัจจุบัน (ประมาณ 8,000 บาท)
-          </AppText>
-        )}
-      </Card>
-      {money.data?.length ? <AppText variant="caption">กดค้างที่รายการเพื่อลบ</AppText> : null}
+            </PressableScale>
+          );
+        })
+      ) : (
+        <Card tone="muted">
+          <AppText muted>ยังไม่มีรายการ เริ่มจากเลือก "ยอดเงินเก็บ" แล้วใส่ยอดปัจจุบัน (ประมาณ 8,000 บาท)</AppText>
+        </Card>
+      )}
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  segment: { flexDirection: 'row', borderRadius: Radius.md, padding: 3 },
-  segItem: { flex: 1, alignItems: 'center', paddingVertical: 8, borderRadius: Radius.sm },
-  input: { borderWidth: 1, borderRadius: Radius.md, paddingHorizontal: Spacing.md, minHeight: 48, fontSize: 16 },
-  entry: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, paddingVertical: Spacing.md },
+  stats: { flexDirection: 'row', gap: Spacing.md, marginTop: Spacing.lg, paddingTop: Spacing.lg, borderTopWidth: StyleSheet.hairlineWidth },
+  entry: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.md,
+    padding: Spacing.md,
+    paddingRight: Spacing.lg,
+    borderRadius: Radius.pill,
+    marginBottom: Spacing.sm,
+  },
+  entryIcon: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
 });
