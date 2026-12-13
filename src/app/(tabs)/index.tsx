@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Alert, Platform, ScrollView, StyleSheet, View } from 'react-native';
 
 import { CATEGORY_ICON, categoryLabel, TaskItem } from '@/components/task-item';
@@ -21,7 +21,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { useAuth } from '@/lib/auth';
 import { addDays, parseDay, toDay } from '@/lib/date';
 import { formatMinutes, useI18n, type TKey } from '@/lib/i18n';
-import { useDeleteTask, useHabitLogs, useSeedTasks, useSettings, useTasks, useToggleHabit } from '@/lib/queries';
+import { useDeleteTask, useHabitLogs, useSettings, useTasks, useToggleHabit } from '@/lib/queries';
 import { durationMin, occursOn, partOf, sortTasks, toMinutes, type DayPart, type Task } from '@/lib/tasks';
 
 const HISTORY_DAYS = 21;
@@ -55,19 +55,8 @@ export default function TodayScreen() {
   const logs = useHabitLogs(since);
   const toggle = useToggleHabit(since);
   const del = useDeleteTask();
-  const seed = useSeedTasks();
   const done = logs.data ?? new Set<string>();
   const all = useMemo(() => [...(tasks.data ?? [])].sort(sortTasks), [tasks.data]);
-
-  // copy the starter list into a new account, once
-  const seeding = useRef(false);
-  useEffect(() => {
-    if (seeding.current || !tasks.data || !settings.data) return;
-    if (tasks.data.length === 0 && !settings.data.tasksSeeded) {
-      seeding.current = true;
-      seed.mutate(lang);
-    }
-  }, [tasks.data, settings.data, lang, seed]);
 
   const isDone = (day: string, task: Task) => done.has(`${day}_${task.id}`);
   const onDay = (day: string) => all.filter((x) => occursOn(x, day));
@@ -270,7 +259,6 @@ export default function TodayScreen() {
         right={<IconButton icon="plus" label={t('add_task')} size={40} onPress={addTask} />}
       />
       <QueryState loading={tasks.isLoading || logs.isLoading} error={tasks.error ?? logs.error} />
-      {seed.isPending ? <AppText muted>{t('setting_up')}</AppText> : null}
 
       {categories.length > 1 ? (
         <ScrollView
@@ -298,7 +286,7 @@ export default function TodayScreen() {
         </ScrollView>
       ) : null}
 
-      {!tasks.isLoading && visible.length === 0 && !seed.isPending ? (
+      {!tasks.isLoading && visible.length === 0 ? (
         <Card tone="muted">
           <AppText muted>{t(filter === 'all' ? 'no_tasks' : 'no_tasks_filter')}</AppText>
         </Card>
@@ -342,6 +330,19 @@ export default function TodayScreen() {
           </AppText>
         </View>
         <AppText muted>{t('min_body')}</AppText>
+        {settings.data && (settings.data.whyReasons.length || settings.data.whyNote) ? (
+          <View style={[styles.why, { borderTopColor: c.border }]}>
+            <AppText variant="caption">{t('remember_why')}</AppText>
+            <AppText weight="medium">
+              {[
+                ...settings.data.whyReasons.map((r) => t(`why_${r}` as TKey)),
+                settings.data.whyNote ? `“${settings.data.whyNote}”` : null,
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+            </AppText>
+          </View>
+        ) : null}
       </Card>
     </Screen>
   );
@@ -363,5 +364,6 @@ const styles = StyleSheet.create({
   filter: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingLeft: 6, paddingRight: 14, paddingVertical: 6, borderRadius: Radius.pill },
   filterDot: { width: 20, height: 20, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
   partHead: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, marginBottom: Spacing.sm, marginTop: Spacing.xs },
+  why: { marginTop: Spacing.md, paddingTop: Spacing.md, borderTopWidth: StyleSheet.hairlineWidth },
   partLine: { flex: 1, height: StyleSheet.hairlineWidth },
 });

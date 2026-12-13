@@ -15,6 +15,7 @@ import { Colors } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { AuthProvider, useAuth } from '@/lib/auth';
 import { I18nProvider } from '@/lib/i18n';
+import { useSettings } from '@/lib/queries';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -43,8 +44,11 @@ function RootNavigator({ client }: { client: QueryClient }) {
     IBMPlexSansThai_500Medium,
     IBMPlexSansThai_600SemiBold,
   });
-  // ถ้าโหลดฟอนต์ไม่ได้ ก็เปิดแอปต่อด้วยฟอนต์ของระบบ
-  const ready = authReady && (fontsLoaded || !!fontError);
+  const settings = useSettings(!!session);
+  // first run: setup comes before the tabs (skipped if migration 0003 hasn't been run yet)
+  const needsSetup = !!settings.data && !settings.data.onboarded && settings.data.hasOnboardingColumns;
+  // if fonts fail to load, carry on with the system font
+  const ready = authReady && (fontsLoaded || !!fontError) && (!session || !settings.isLoading);
   const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
   const c = Colors[scheme];
   const base = scheme === 'dark' ? DarkTheme : DefaultTheme;
@@ -68,9 +72,12 @@ function RootNavigator({ client }: { client: QueryClient }) {
       }}>
       <StatusBar style="auto" />
       <Stack screenOptions={{ headerShown: false, animation: 'fade' }}>
-        <Stack.Protected guard={!!session}>
+        <Stack.Protected guard={!!session && !needsSetup}>
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="task" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
+        </Stack.Protected>
+        <Stack.Protected guard={!!session}>
+          <Stack.Screen name="onboarding" options={{ animation: 'fade', gestureEnabled: false }} />
         </Stack.Protected>
         <Stack.Protected guard={!session}>
           <Stack.Screen name="login" />

@@ -29,7 +29,7 @@ supabase/migrations/   SQL สร้างตาราง + RLS
 
 ### 1. Supabase
 1. สร้างโปรเจกต์ใหม่ที่ supabase.com
-2. ไปที่ **SQL Editor** แล้วรันไฟล์ `supabase/migrations/0001_init.sql` ตามด้วย `supabase/migrations/0002_tasks.sql` (รันซ้ำได้ ไม่เสียหาย)
+2. ไปที่ **SQL Editor** แล้วรันไฟล์ `supabase/migrations/0001_init.sql` ตามด้วย `0002_tasks.sql` และ `0003_onboarding.sql` (รันซ้ำได้ ไม่เสียหาย)
 3. ไปที่ **Authentication → Users → Add user** สร้างบัญชีของคุณด้วยอีเมลและรหัสผ่าน (ติ๊ก Auto Confirm)
 4. ไปที่ **Authentication → Sign In / Providers** แล้วปิด **Allow new users to sign up** เพื่อไม่ให้คนอื่นสมัครเข้ามาได้
 5. ไปที่ **Project Settings → API** คัดลอก Project URL และ publishable key (หรือ anon key)
@@ -90,7 +90,15 @@ npx eas-cli@latest env:create --name EXPO_PUBLIC_SUPABASE_KEY --value "sb_publis
 - Widget หน้าจอหลักที่แสดงยอดเงินเก็บ
 
 ## To-do list และภาษา
-- ครั้งแรกที่เข้าแอป ระบบจะคัดลอกรายการงานเริ่มต้น (`src/data/default-tasks.ts`) เข้าบัญชีให้ 1 ครั้ง ในภาษาที่ใช้อยู่ตอนนั้น หลังจากนั้นเพิ่ม/แก้/ลบได้อิสระ
+- รายการงานเริ่มต้นมาจาก "task packs" ที่เลือกตอน setup (`src/data/default-tasks.ts`) หลังจากนั้นเพิ่ม/แก้/ลบได้อิสระ
 - เพิ่มงาน: ปุ่ม + · แก้ไข: แตะงานแล้วกด Edit หรือกดค้าง · ลบ: แตะงานแล้วกด Delete
 - ภาษาเริ่มต้นเป็นอังกฤษ เปลี่ยนได้ที่หน้า login (มุมขวาบน) หรือ Plan → Settings
 - ข้อความแปลอยู่ที่ `src/lib/i18n.tsx` เนื้อหา roadmap ภาษาอังกฤษอยู่ที่ `src/data/roadmap.en.ts`
+
+## Onboarding
+- **Intro** (3 สไลด์ ก่อนหน้า login) แสดงครั้งเดียวต่อเครื่อง กด Skip ได้ — `src/components/intro.tsx`
+- **Setup** (6 ขั้น หลัง login ครั้งแรก) — `src/app/onboarding.tsx`
+  1. ภาษา 2. เส้นชัย (วันเกิด + อายุเป้าหมาย ค่าเริ่มต้น 24 หรือเลือกวันที่เอง) 3. เงินเก็บเริ่มต้น (ข้ามได้)
+  4. เลือก task packs 5. เหตุผลที่ทำ ("why" แสดงบนหน้า Today) 6. คำสัญญา 3 ข้อ
+- เล่นซ้ำได้ที่ Plan → Replay setup (packs จะไม่ถูกเลือกไว้ เพื่อไม่ให้งานซ้ำ)
+- ต้องรัน `0003_onboarding.sql` ก่อน ถ้ายังไม่รัน แอปจะข้าม setup และปุ่ม Replay จะกดไม่ได้

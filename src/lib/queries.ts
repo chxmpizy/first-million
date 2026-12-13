@@ -1,8 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
-import { DEFAULT_TASKS } from '@/data/default-tasks';
+import { DEFAULT_TASKS, type Pack } from '@/data/default-tasks';
 import { DEFAULT_DEADLINE } from '@/data/roadmap';
 import type { Lang } from '@/lib/i18n';
+import { toDay } from '@/lib/date';
 import { supabase } from '@/lib/supabase';
 import type { Task, TaskInput } from '@/lib/tasks';
 
@@ -155,14 +156,106 @@ export function useDeleteMoney() {
 
 /* ---------- ตั้งค่า ---------- */
 
-export function useSettings() {
+export type Settings = {
+  deadline: string;
+  tasksSeeded: boolean;
+  /** false until the first-run setup is finished (also false if migration 0003 has not been run) */
+  onboarded: boolean;
+  /** true when the onboarding columns exist in the database */
+  hasOnboardingColumns: boolean;
+  birthday: string | null;
+  targetAge: number;
+  whyReasons: string[];
+  whyNote: string;
+};
+
+export function useSettings(enabled = true) {
   return useQuery({
     queryKey: keys.settings,
-    queryFn: async () => {
-      const row = unwrap(await supabase.from('settings').select('deadline, tasks_seeded').maybeSingle()) as
-        { deadline: string; tasks_seeded: boolean } | null;
-      return { deadline: row?.deadline ?? DEFAULT_DEADLINE, tasksSeeded: row?.tasks_seeded ?? false };
+    enabled,
+    queryFn: async (): Promise<Settings> => {
+      // select * so the app still works before migration 0003 is run
+      const row = unwrap(await supabase.from('settings').select('*').maybeSingle()) as Record<string, unknown> | null;
+      return {
+        deadline: (row?.deadline as string) ?? DEFAULT_DEADLINE,
+        tasksSeeded: Boolean(row?.tasks_seeded),
+        onboarded: Boolean(row?.onboarded),
+        hasOnboardingColumns: row ? 'onboarded' in row : true,
+        birthday: (row?.birthday as string | null) ?? null,
+        targetAge: Number(row?.target_age ?? 24),
+        whyReasons: (row?.why_reasons as string[]) ?? [],
+        whyNote: (row?.why_note as string) ?? '',
+      };
     },
+  });
+}
+
+export type OnboardingAnswers = {
+  deadline: string;
+  birthday: string | null;
+  targetAge: number;
+  whyReasons: string[];
+  whyNote: string;
+  /** add a savings entry only when it differs from the latest one */
+  savings: number | null;
+  packs: Pack[];
+  lang: Lang;
+};
+
+/** Save everything from the setup flow, then mark onboarding done */
+export function useFinishOnboarding() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (a: OnboardingAnswers) => {
+      if (a.packs.length) {
+        const rows: TaskInput[] = DEFAULT_TASKS.filter((d) => a.packs.includes(d.pack)).map((d) => ({
+          title: d.title[a.lang],
+          note: d.note[a.lang],
+          start_time: d.start,
+          end_time: d.end,
+          category: d.category,
+          days: d.days,
+          day: null,
+        }));
+        unwrap(await supabase.from('tasks').insert(rows));
+      }
+      if (a.savings !== null) {
+        unwrap(
+          await supabase
+            .from('money_entries')
+            .insert({ kind: 'nw', amount: a.savings, day: toDay(), note: a.lang === 'th' ? 'ยอดเริ่มต้น' : 'Starting balance' }),
+        );
+      }
+      const res = await supabase.from('settings').upsert(
+        {
+          deadline: a.deadline,
+          birthday: a.birthday,
+          target_age: a.targetAge,
+          why_reasons: a.whyReasons,
+          why_note: a.whyNote,
+          tasks_seeded: true,
+          onboarded: true,
+          committed_at: new Date().toISOString(),
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: 'user_id' },
+      );
+      if (res.error && /column|schema cache/i.test(res.error.message)) {
+        throw new Error('Run supabase/migrations/0003_onboarding.sql in the Supabase SQL Editor, then try again.');
+      }
+      unwrap(res);
+    },
+    onSuccess: () => {
+      // unlock the tabs right away (the navigator reads this)
+      qc.setQueryData<Settings>(keys.settings, (old) => (old ? { ...old, onboarded: true } : old));
+    },
+    // returned promise is awaited before the caller's onSuccess runs
+    onSettled: () =>
+      Promise.all([
+        qc.invalidateQueries({ queryKey: keys.settings }),
+        qc.invalidateQueries({ queryKey: keys.tasks }),
+        qc.invalidateQueries({ queryKey: keys.money }),
+      ]),
   });
 }
 
@@ -232,34 +325,6 @@ export function useDeleteTask() {
     onSettled: () => {
       qc.invalidateQueries({ queryKey: keys.tasks });
       qc.invalidateQueries({ queryKey: ['habits'] });
-    },
-  });
-}
-
-/** Copy the starter list into the account once */
-export function useSeedTasks() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: async (lang: Lang) => {
-      const rows: TaskInput[] = DEFAULT_TASKS.map((d) => ({
-        title: d.title[lang],
-        note: d.note[lang],
-        start_time: d.start,
-        end_time: d.end,
-        category: d.category,
-        days: d.days,
-        day: null,
-      }));
-      unwrap(await supabase.from('tasks').insert(rows));
-      unwrap(
-        await supabase
-          .from('settings')
-          .upsert({ tasks_seeded: true, updated_at: new Date().toISOString() }, { onConflict: 'user_id' }),
-      );
-    },
-    onSettled: () => {
-      qc.invalidateQueries({ queryKey: keys.tasks });
-      qc.invalidateQueries({ queryKey: keys.settings });
     },
   });
 }

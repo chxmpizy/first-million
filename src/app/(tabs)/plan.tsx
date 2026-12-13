@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Alert, Platform, StyleSheet, View } from 'react-native';
 
@@ -88,6 +89,21 @@ export default function PlanScreen() {
           ]}
           value={lang}
           onChange={setLang}
+        />
+      </Card>
+      <Card>
+        <AppText weight="medium">{t('replay')}</AppText>
+        <AppText variant="caption" style={{ marginBottom: Spacing.md }}>
+          {settings.data && !settings.data.hasOnboardingColumns
+            ? t('need_migration')
+            : t('replay_body')}
+        </AppText>
+        <Button
+          label={t('replay')}
+          kind="secondary"
+          icon="arrowRight"
+          disabled={!!settings.data && !settings.data.hasOnboardingColumns}
+          onPress={() => router.push({ pathname: '/onboarding', params: { replay: '1' } })}
         />
       </Card>
       <Card>

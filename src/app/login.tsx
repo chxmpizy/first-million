@@ -3,10 +3,12 @@ import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 're
 import Animated, { FadeInDown, FadeInUp } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { AppText, Button, CheckCircle, Field, Icon, PressableScale, type IconName } from '@/components/ui';
+import { Intro, useIntroSeen } from '@/components/intro';
+import { LangToggle } from '@/components/lang-toggle';
+import { AppText, Button, CheckCircle, Field, Icon, type IconName } from '@/components/ui';
 import { Colors, Radius, Spacing } from '@/constants/theme';
 import { ThemeOverride, useTheme } from '@/hooks/use-theme';
-import { useI18n, type Lang, type TKey } from '@/lib/i18n';
+import { useI18n, type TKey } from '@/lib/i18n';
 import { supabase, supabaseConfigured } from '@/lib/supabase';
 
 const PREVIEW: { label: TKey; sub: string | TKey; done: boolean; icon: IconName }[] = [
@@ -36,6 +38,8 @@ export default function LoginScreen() {
   }
 
   const field = { backgroundColor: c.inverseSoft, color: c.onInverse };
+  const [introSeen, markIntroSeen] = useIntroSeen();
+  if (!introSeen) return <Intro onDone={markIntroSeen} />;
 
   return (
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, backgroundColor: c.inverse }}>
@@ -130,30 +134,6 @@ export default function LoginScreen() {
   );
 }
 
-function LangToggle({ lang, onChange }: { lang: Lang; onChange: (l: Lang) => void }) {
-  const c = useTheme();
-  return (
-    <View style={[styles.toggle, { backgroundColor: c.surface }]}>
-      {(['en', 'th'] as const).map((l) => {
-        const on = l === lang;
-        return (
-          <PressableScale
-            key={l}
-            haptic
-            onPress={() => onChange(l)}
-            accessibilityRole="button"
-            accessibilityState={{ selected: on }}
-            style={[styles.toggleItem, on && { backgroundColor: c.primary }]}>
-            <AppText variant="label" color={on ? c.onPrimary : c.textSecondary}>
-              {l === 'en' ? 'EN' : 'ไทย'}
-            </AppText>
-          </PressableScale>
-        );
-      })}
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   inner: { flex: 1, width: '100%', maxWidth: 520, alignSelf: 'center' },
   hero: {
@@ -164,8 +144,6 @@ const styles = StyleSheet.create({
     gap: Spacing.sm,
   },
   langRow: { flexDirection: 'row', justifyContent: 'flex-end', marginBottom: Spacing.sm },
-  toggle: { flexDirection: 'row', borderRadius: Radius.pill, padding: 4, gap: 2 },
-  toggleItem: { paddingHorizontal: 14, paddingVertical: 6, borderRadius: Radius.pill },
   previewRow: {
     flexDirection: 'row',
     alignItems: 'center',
