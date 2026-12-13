@@ -328,3 +328,84 @@ export function useDeleteTask() {
     },
   });
 }
+
+/* ---------- AI weekly coach ---------- */
+
+/** Reviews per user per 7 days. The Edge Function enforces it (COACH_WEEKLY_LIMIT); keep the same number here. */
+export const COACH_WEEKLY_LIMIT = 3;
+
+export type CoachSuggestion = {
+  title: string;
+  note: string;
+  category: TaskInput['category'];
+  /** weekdays to repeat on; empty = one-off */
+  days: number[];
+  reason: string;
+};
+export type CoachPace = 'on_track' | 'close' | 'behind' | 'not_enough_data';
+export type CoachReview = {
+  id: string;
+  lang: Lang;
+  created_at: string;
+  review: { headline: string; summary: string; wins: string[]; focus: string; suggestions: CoachSuggestion[] };
+  stats: {
+    savings?: {
+      now_baht: number;
+      needed_per_month_baht: number;
+      actual_per_month_baht: number | null;
+      pace: CoachPace;
+    };
+    todos_last_7_days?: { planned: number; done: number; percent: number | null };
+  };
+};
+
+const coachKey = ['coach'] as const;
+
+/** The latest reviews (newest first), used to show the last one and count this week's */
+export function useCoachReviews() {
+  return useQuery({
+    queryKey: coachKey,
+    queryFn: async () => {
+      const res = await supabase
+        .from('coach_reviews')
+        .select('id, lang, created_at, review, stats')
+        .order('created_at', { ascending: false })
+        .limit(COACH_WEEKLY_LIMIT);
+      if (res.error && /coach_reviews|schema cache|does not exist/i.test(res.error.message)) {
+        throw new Error('Run supabase/migrations/0004_coach.sql in the Supabase SQL Editor first.');
+      }
+      return unwrap(res) as CoachReview[];
+    },
+  });
+}
+
+export class CoachError extends Error {
+  constructor(
+    public code: string,
+    message: string,
+    public nextAt?: string,
+  ) {
+    super(message);
+  }
+}
+
+/** Ask the coach for a new weekly review (calls the weekly-coach Edge Function) */
+export function useRequestCoachReview() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (lang: Lang) => {
+      const { data, error } = await supabase.functions.invoke('weekly-coach', { body: { lang, today: toDay() } });
+      if (error) {
+        // the function answers errors as JSON: { error, message?, next_at? }
+        let body: { error?: string; message?: string; next_at?: string } = {};
+        const ctx = (error as { context?: unknown }).context;
+        if (ctx instanceof Response) body = await ctx.json().catch(() => ({}));
+        throw new CoachError(body.error ?? 'network', body.message ?? error.message, body.next_at);
+      }
+      return data as CoachReview & { remaining: number };
+    },
+    onSuccess: (review) => {
+      qc.setQueryData<CoachReview[]>(coachKey, (old = []) => [review, ...old].slice(0, COACH_WEEKLY_LIMIT));
+    },
+  });
+}

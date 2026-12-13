@@ -75,6 +75,7 @@ function RootNavigator({ client }: { client: QueryClient }) {
         <Stack.Protected guard={!!session && !needsSetup}>
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="task" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
+          <Stack.Screen name="coach" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
         </Stack.Protected>
         <Stack.Protected guard={!!session}>
           <Stack.Screen name="onboarding" options={{ animation: 'fade', gestureEnabled: false }} />

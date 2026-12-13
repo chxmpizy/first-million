@@ -102,3 +102,21 @@ npx eas-cli@latest env:create --name EXPO_PUBLIC_SUPABASE_KEY --value "sb_publis
   4. เลือก task packs 5. เหตุผลที่ทำ ("why" แสดงบนหน้า Today) 6. คำสัญญา 3 ข้อ
 - เล่นซ้ำได้ที่ Plan → Replay setup (packs จะไม่ถูกเลือกไว้ เพื่อไม่ให้งานซ้ำ)
 - ต้องรัน `0003_onboarding.sql` ก่อน ถ้ายังไม่รัน แอปจะข้าม setup และปุ่ม Replay จะกดไม่ได้
+
+## โค้ช AI ประจำสัปดาห์
+
+หน้า "วันนี้" มีการ์ด **สรุปสัปดาห์** กดแล้วโค้ช (Claude Haiku 5.5) จะอ่านเงินเก็บ รายได้ และงานที่ติ๊กใน 7 วันล่าสุด บอกว่ายังทันเป้า 1 ล้านไหม แล้วแนะนำ 3 งานที่กดเพิ่มเข้า to-do ได้ทันที
+
+- โค้ดฝั่งเซิร์ฟเวอร์: `supabase/functions/weekly-coach/index.ts` (API key ของ Anthropic อยู่ใน Supabase secrets เท่านั้น ไม่อยู่ในแอป)
+- ตาราง: `supabase/migrations/0004_coach.sql` (แอปอ่านได้อย่างเดียว เฉพาะ Edge Function ที่เขียนได้)
+- จำกัด 3 ครั้งต่อ 7 วันต่อคน เปลี่ยนได้ด้วย secret `COACH_WEEKLY_LIMIT` (แก้ `COACH_WEEKLY_LIMIT` ใน `src/lib/queries.ts` ให้ตรงกันด้วย)
+
+ติดตั้ง:
+
+```bash
+# 1) รัน supabase/migrations/0004_coach.sql ใน Supabase → SQL Editor
+npx supabase login
+npx supabase link --project-ref <project-ref>
+npx supabase secrets set ANTHROPIC_API_KEY=sk-ant-...
+npx supabase functions deploy weekly-coach
+```
