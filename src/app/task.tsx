@@ -1,25 +1,28 @@
+/**
+ * Task screen (modal): add a new to-do or edit one.
+ *
+ * Sections, top to bottom (components in src/components/task/):
+ *   TaskShell           modal frame with title + close button
+ *   1. DetailsCard      title, note
+ *   2. CategoryTimeCard category pills, start – end time
+ *   3. RepeatCard       once (date) or weekly (weekdays)
+ *   4. Save / Delete buttons
+ *
+ * The form state and validation live in TaskForm below.
+ */
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Alert, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Alert, Platform, View } from 'react-native';
 
-import { CATEGORY_ICON, categoryLabel } from '@/components/task-item';
-import { AppText, Button, Card, Field, Icon, IconButton, PressableScale, Segmented } from '@/components/ui';
-import { CategoryColors, MaxContentWidth, Radius, Spacing } from '@/constants/theme';
-import { CATEGORIES, type Category } from '@/data/default-tasks';
-import { useTheme } from '@/hooks/use-theme';
-import { addDays, isValidDay, parseDay, toDay } from '@/lib/date';
+import { CategoryTimeCard, DetailsCard, MissingTaskCard, RepeatCard, TaskShell, type RepeatMode } from '@/components/task';
+import { Button } from '@/components/ui';
+import { Spacing } from '@/constants/theme';
+import type { Category } from '@/data/default-tasks';
+import { isValidDay, parseDay, toDay } from '@/lib/date';
 import { useI18n } from '@/lib/i18n';
+import { notify } from '@/lib/notify';
 import { useDeleteTask, useSaveTask, useTasks } from '@/lib/queries';
 import { TIME_RE, type Task } from '@/lib/tasks';
-
-/** Shown Monday first; values are JS weekdays (0 = Sunday) */
-const WEEK_ORDER = [1, 2, 3, 4, 5, 6, 0];
-
-function notify(title: string, message: string) {
-  if (Platform.OS === 'web') window.alert(`${title}\n${message}`);
-  else Alert.alert(title, message);
-}
 
 export default function TaskScreen() {
   const { id, day } = useLocalSearchParams<{ id?: string; day?: string }>();
@@ -28,50 +31,13 @@ export default function TaskScreen() {
 
   // wait for the task before filling in the form
   if (id && !existing) {
-    return <Shell title="">{tasks.isLoading ? null : <Missing />}</Shell>;
+    return <TaskShell title="">{tasks.isLoading ? null : <MissingTaskCard />}</TaskShell>;
   }
   return <TaskForm key={existing?.id ?? 'new'} existing={existing} defaultDay={day && isValidDay(day) ? day : toDay()} />;
 }
 
-function Missing() {
-  const { t } = useI18n();
-  return (
-    <Card tone="muted">
-      <AppText muted>{t('task_missing')}</AppText>
-    </Card>
-  );
-}
-
-function Shell({ title, children }: { title: string; children: React.ReactNode }) {
-  const c = useTheme();
-  const { t } = useI18n();
-  const insets = useSafeAreaInsets();
-  return (
-    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, backgroundColor: c.background }}>
-      <ScrollView
-        keyboardShouldPersistTaps="handled"
-        contentContainerStyle={{
-          paddingTop: (Platform.OS === 'ios' ? Spacing.lg : insets.top + Spacing.lg),
-          paddingBottom: insets.bottom + Spacing.xxl,
-          paddingHorizontal: Spacing.lg,
-        }}>
-        <View style={styles.inner}>
-          <View style={styles.header}>
-            <AppText variant="title" style={{ flex: 1 }}>
-              {title}
-            </AppText>
-            <IconButton icon="close" label={t('cancel')} onPress={() => router.back()} />
-          </View>
-          {children}
-        </View>
-      </ScrollView>
-    </KeyboardAvoidingView>
-  );
-}
-
 function TaskForm({ existing, defaultDay }: { existing?: Task; defaultDay: string }) {
-  const c = useTheme();
-  const { t, weekday } = useI18n();
+  const { t } = useI18n();
   const save = useSaveTask();
   const del = useDeleteTask();
 
@@ -80,14 +46,10 @@ function TaskForm({ existing, defaultDay }: { existing?: Task; defaultDay: strin
   const [start, setStart] = useState(existing?.start_time ?? '');
   const [end, setEnd] = useState(existing?.end_time ?? '');
   const [category, setCategory] = useState<Category>(existing?.category ?? 'work');
-  const [mode, setMode] = useState<'weekly' | 'once'>(existing?.day ? 'once' : existing ? 'weekly' : 'once');
+  const [mode, setMode] = useState<RepeatMode>(existing?.day ? 'once' : existing ? 'weekly' : 'once');
   const [days, setDays] = useState<number[]>(existing?.days.length ? existing.days : [parseDay(defaultDay).getDay()]);
   const [date, setDate] = useState(existing?.day ?? defaultDay);
   const [tried, setTried] = useState(false);
-
-  // a Monday, used only to print weekday names
-  const monday = addDays(new Date(2024, 0, 1), 0);
-  const nameOf = (wd: number) => weekday(addDays(monday, (wd + 6) % 7));
 
   const errors = {
     title: title.trim() ? null : t('err_title'),
@@ -104,11 +66,8 @@ function TaskForm({ existing, defaultDay }: { existing?: Task; defaultDay: strin
     date: mode === 'once' && !isValidDay(date) ? t('err_date') : null,
   };
   const valid = Object.values(errors).every((e) => !e);
+  // the title error waits until Save is pressed; the others show while typing
   const show = (k: keyof typeof errors) => (tried || k !== 'title' ? errors[k] : null);
-
-  function toggleDay(wd: number) {
-    setDays((d) => (d.includes(wd) ? d.filter((x) => x !== wd) : [...d, wd].sort()));
-  }
 
   function submit() {
     setTried(true);
@@ -147,170 +106,42 @@ function TaskForm({ existing, defaultDay }: { existing?: Task; defaultDay: strin
   }
 
   return (
-    <Shell title={existing ? t('edit_task') : t('new_task')}>
-      <Card>
-        <Label text={t('f_title')} />
-        <Field value={title} onChangeText={setTitle} placeholder={t('f_title_ph')} maxLength={200} autoFocus={!existing} />
-        <Error text={show('title')} />
+    <TaskShell title={existing ? t('edit_task') : t('new_task')}>
+      <DetailsCard
+        title={title}
+        note={note}
+        titleError={show('title')}
+        autoFocus={!existing}
+        onTitle={setTitle}
+        onNote={setNote}
+      />
 
-        <Label text={t('f_note')} top />
-        <Field
-          value={note}
-          onChangeText={setNote}
-          placeholder={t('f_note_ph')}
-          multiline
-          maxLength={2000}
-          style={{ minHeight: 110, paddingTop: 14, textAlignVertical: 'top' }}
-        />
-      </Card>
+      <CategoryTimeCard
+        category={category}
+        start={start}
+        end={end}
+        startError={show('start')}
+        endError={show('end')}
+        onCategory={setCategory}
+        onStart={setStart}
+        onEnd={setEnd}
+      />
 
-      <Card index={1}>
-        <Label text={t('f_category')} />
-        <View style={styles.wrap}>
-          {CATEGORIES.map((cat) => {
-            const on = cat === category;
-            return (
-              <PressableScale
-                key={cat}
-                haptic
-                onPress={() => setCategory(cat)}
-                accessibilityRole="radio"
-                accessibilityState={{ selected: on }}
-                style={[styles.cat, { backgroundColor: on ? c.primary : c.background }]}>
-                <View style={[styles.catDot, { backgroundColor: CategoryColors[cat] }]}>
-                  <Icon name={CATEGORY_ICON[cat]} size={12} color={c.onAccent} />
-                </View>
-                <AppText variant="label" color={on ? c.onPrimary : c.text}>
-                  {t(categoryLabel(cat))}
-                </AppText>
-              </PressableScale>
-            );
-          })}
-        </View>
-
-        <Label text={t('f_time')} top />
-        <View style={styles.timeRow}>
-          <View style={{ flex: 1, minWidth: 0 }}>
-            <Field
-              value={start}
-              onChangeText={setStart}
-              placeholder={`${t('f_start')} 06:15`}
-              keyboardType="numbers-and-punctuation"
-              maxLength={5}
-              autoCorrect={false}
-            />
-            <Error text={show('start')} />
-          </View>
-          <AppText muted style={{ marginTop: 14 }}>
-            –
-          </AppText>
-          <View style={{ flex: 1, minWidth: 0 }}>
-            <Field
-              value={end}
-              onChangeText={setEnd}
-              placeholder={`${t('f_end')} 07:45`}
-              keyboardType="numbers-and-punctuation"
-              maxLength={5}
-              autoCorrect={false}
-            />
-            <Error text={show('end')} />
-          </View>
-        </View>
-        <AppText variant="caption" style={{ marginTop: 6 }}>
-          {t('f_time_hint')}
-        </AppText>
-      </Card>
-
-      <Card index={2}>
-        <Label text={t('f_repeat')} />
-        <Segmented
-          options={[
-            { value: 'once', label: t('repeat_once') },
-            { value: 'weekly', label: t('repeat_weekly') },
-          ]}
-          value={mode}
-          onChange={setMode}
-        />
-        {mode === 'weekly' ? (
-          <>
-            <View style={[styles.days, { marginTop: Spacing.md }]}>
-              {WEEK_ORDER.map((wd) => {
-                const on = days.includes(wd);
-                return (
-                  <PressableScale
-                    key={wd}
-                    haptic
-                    scaleTo={0.9}
-                    onPress={() => toggleDay(wd)}
-                    accessibilityRole="checkbox"
-                    accessibilityState={{ checked: on }}
-                    style={[styles.dayBtn, { backgroundColor: on ? c.primary : c.background }]}>
-                    <AppText variant="label" color={on ? c.onPrimary : c.textSecondary}>
-                      {nameOf(wd)}
-                    </AppText>
-                  </PressableScale>
-                );
-              })}
-            </View>
-            <View style={[styles.wrap, { marginTop: Spacing.sm }]}>
-              <QuickPick label={t('every_day')} onPress={() => setDays([0, 1, 2, 3, 4, 5, 6])} />
-              <QuickPick label={t('weekdays')} onPress={() => setDays([1, 2, 3, 4, 5])} />
-            </View>
-            <Error text={show('days')} />
-          </>
-        ) : (
-          <View style={{ marginTop: Spacing.md }}>
-            <Field value={date} onChangeText={setDate} placeholder="YYYY-MM-DD" autoCorrect={false} maxLength={10} />
-            <Error text={show('date')} />
-          </View>
-        )}
-      </Card>
+      <RepeatCard
+        mode={mode}
+        days={days}
+        date={date}
+        daysError={show('days')}
+        dateError={show('date')}
+        onMode={setMode}
+        onDays={setDays}
+        onDate={setDate}
+      />
 
       <View style={{ gap: Spacing.sm, marginTop: Spacing.sm }}>
         <Button label={t('save')} icon="check" onPress={submit} disabled={tried && !valid} />
         {existing ? <Button label={t('delete_task')} kind="danger" icon="trash" onPress={remove} /> : null}
       </View>
-    </Shell>
+    </TaskShell>
   );
 }
-
-function Label({ text, top }: { text: string; top?: boolean }) {
-  return (
-    <AppText variant="label" muted style={{ marginBottom: Spacing.sm, marginTop: top ? Spacing.lg : 0 }}>
-      {text}
-    </AppText>
-  );
-}
-
-function Error({ text }: { text: string | null }) {
-  const c = useTheme();
-  if (!text) return null;
-  return (
-    <AppText variant="caption" color={c.danger} style={{ marginTop: 4 }}>
-      {text}
-    </AppText>
-  );
-}
-
-function QuickPick({ label, onPress }: { label: string; onPress: () => void }) {
-  const c = useTheme();
-  return (
-    <PressableScale haptic onPress={onPress} accessibilityRole="button" style={[styles.quick, { borderColor: c.border }]}>
-      <AppText variant="label" muted>
-        {label}
-      </AppText>
-    </PressableScale>
-  );
-}
-
-const styles = StyleSheet.create({
-  inner: { width: '100%', maxWidth: MaxContentWidth, alignSelf: 'center' },
-  header: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, marginBottom: Spacing.lg },
-  wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm },
-  cat: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingLeft: 6, paddingRight: 14, paddingVertical: 6, borderRadius: Radius.pill },
-  catDot: { width: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
-  timeRow: { flexDirection: 'row', gap: Spacing.sm, alignItems: 'flex-start' },
-  days: { flexDirection: 'row', gap: 6 },
-  dayBtn: { flex: 1, height: 44, borderRadius: Radius.pill, alignItems: 'center', justifyContent: 'center' },
-  quick: { borderWidth: 1, borderRadius: Radius.pill, paddingHorizontal: 14, paddingVertical: 6 },
-});
