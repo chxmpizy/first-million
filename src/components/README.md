@@ -61,13 +61,14 @@
 - `form-parts.tsx` — `FieldLabel`, `FieldError`, `QuickPick`
 
 ### Onboarding — `app/onboarding.tsx` → `onboarding/`
-- `OnboardingTopBar` — ปุ่มย้อน, แถบความคืบหน้า, ปุ่มปิด
-- 6 ขั้น: `LangStep` → `FinishStep` → `SavingsStep` → `PacksStep` → `WhyStep` → `CommitStep`
-- ชิ้นส่วนร่วม: `StepBody` (หัวข้อ+คำอธิบาย), `Option` / `Badge` / `IconBadge` (ตัวเลือก)
-- `onboarding-config.ts` — ลำดับขั้น, สีของแต่ละแพ็ก, เหตุผล, สูตรคำนวณวันเส้นตาย
+- `FlowHeader` — ลูกศรย้อนซ้ายบน, ปุ่ม Skip (หรือปิด) ขวาบน
+- 14 หน้า: `LangStep` → `ChoiceStep` (สิ่งที่สำคัญที่สุด) → `InterstitialStep` (ก้าวแรก) → `ChoiceStep` (อายุ) → `ChoiceStep` (รายได้) → `InterstitialStep` (แผนที่โตไปด้วยกัน) → `FinishStep` → `SavingsStep` → `PacksStep` → `WhyStep` → `RemindersStep` (+ `TimeWheel`) → `CommitStep` → `FeaturesStep` → `PaywallStep` (UI อย่างเดียว, แสดงเฉพาะรอบแรก)
+- ชิ้นส่วนร่วม: `StepBody` (คำถามกลางจอ + คำอธิบายสีเทา), `PillOption` (ตัวเลือกทรงแคปซูล ขาว/ดำ), `PillButton` (ปุ่มดำด้านล่าง), `Footnote`
+- `onboarding-config.ts` — ลำดับหน้า, หน้าที่ข้ามได้, ตัวเลือกคำถาม, ราคา Pro (ตัวอย่าง), `SHOW_PAYWALL`, สูตรคำนวณวันเส้นตาย
+- คำตอบ focus/อายุ/รายได้ เก็บในเครื่อง (`lib/profile.ts`), เวลาแจ้งเตือนเก็บในเครื่องและตั้งแจ้งเตือนด้วย `expo-notifications` (`lib/reminders.ts`)
 
 ### Login — `app/login.tsx` → `login/`
-- `Intro` — สไลด์แนะนำ 3 หน้า (แสดงครั้งแรกครั้งเดียว)
+- `Intro` — หน้าต้อนรับ: โลโก้ตัวอักษร ภาพลายเส้น ปุ่ม Begin (แสดงครั้งแรกครั้งเดียว)
 - `LoginHero` — ครึ่งบน: สลับภาษา + ตัวอย่างงาน
 - `LoginForm` — ครึ่งล่าง: อีเมล รหัสผ่าน ปุ่มเข้าสู่ระบบ
 

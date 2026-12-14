@@ -1,12 +1,15 @@
-import { Field, Icon } from '@/components/ui';
+import { StyleSheet } from 'react-native';
+
+import { Field } from '@/components/ui';
+import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useI18n, type TKey } from '@/lib/i18n';
 
 import { REASONS } from './onboarding-config';
-import { IconBadge, Option } from './option';
+import { PillOption } from './pill';
 import { StepBody } from './step-body';
 
-/** Step 5: why you want this (pick reasons + a free-text note) */
+/** Why you want this (pick reasons + a free-text note) */
 export function WhyStep({
   reasons,
   note,
@@ -25,17 +28,12 @@ export function WhyStep({
       {REASONS.map((r) => {
         const on = reasons.includes(r);
         return (
-          <Option
+          <PillOption
             key={r}
             selected={on}
             multi
             onPress={() => onReasons(on ? reasons.filter((x) => x !== r) : [...reasons, r])}
-            title={t(`why_${r}` as TKey)}
-            badge={
-              <IconBadge color={on ? c.accent : c.background}>
-                <Icon name="heart" size={16} color={on ? c.onAccent : c.textSecondary} />
-              </IconBadge>
-            }
+            label={t(`why_${r}` as TKey)}
           />
         );
       })}
@@ -45,8 +43,12 @@ export function WhyStep({
         placeholder={t('why_note_ph')}
         multiline
         maxLength={300}
-        style={{ minHeight: 90, paddingTop: 14, textAlignVertical: 'top', backgroundColor: c.surface }}
+        style={[styles.note, { backgroundColor: c.surface }]}
       />
     </StepBody>
   );
 }
+
+const styles = StyleSheet.create({
+  note: { minHeight: 90, paddingTop: 16, paddingHorizontal: Spacing.xl, borderRadius: 26, textAlignVertical: 'top', marginTop: Spacing.sm },
+});

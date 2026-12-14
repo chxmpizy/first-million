@@ -3,9 +3,55 @@ import { CategoryColors } from '@/constants/theme';
 import type { Pack } from '@/data/default-tasks';
 import { isValidDay, parseDay, toDay } from '@/lib/date';
 
-/** The 6 onboarding steps, in order */
-export type Step = 'lang' | 'finish' | 'savings' | 'packs' | 'why' | 'commit';
-export const STEPS: Step[] = ['lang', 'finish', 'savings', 'packs', 'why', 'commit'];
+/** Onboarding screens, in order */
+export type Step =
+  | 'lang'
+  | 'focus'
+  | 'first'
+  | 'age'
+  | 'income'
+  | 'grow'
+  | 'finish'
+  | 'savings'
+  | 'packs'
+  | 'why'
+  | 'reminders'
+  | 'commit'
+  | 'features'
+  | 'paywall';
+
+export const STEPS: Step[] = [
+  'lang',
+  'focus',
+  'first',
+  'age',
+  'income',
+  'grow',
+  'finish',
+  'savings',
+  'packs',
+  'why',
+  'reminders',
+  'commit',
+  'features',
+  'paywall',
+];
+
+/** Steps that show "Skip" top-right (skipping clears that answer) */
+export const SKIPPABLE: Step[] = ['focus', 'age', 'income', 'savings', 'packs', 'why', 'reminders'];
+
+/** Show the Pro screen at the end of the first run (never on replay). UI only until purchases are wired */
+export const SHOW_PAYWALL = true;
+
+export type Plan = 'monthly' | 'yearly';
+/** Placeholder prices in baht, change before launch */
+export const PAYWALL_PRICES = { monthly: 99, yearly: 790 } as const;
+
+/** "What matters most" answers; the ones in FOCUS_DETAILS show a line when picked */
+export const FOCUS = ['save', 'spend', 'income', 'business', 'other'] as const;
+export const FOCUS_DETAILS = ['save', 'spend', 'income', 'business'] as const;
+export const AGES = ['u18', '18_22', '23_26', '27_34', '35'] as const;
+export const INCOMES = ['0', '15', '30', '50', '100', '100p'] as const;
 
 /** Icon and colour for each task pack */
 export const PACK_STYLE: Record<Pack, { icon: IconName; color: string }> = {
