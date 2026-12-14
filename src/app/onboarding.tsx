@@ -25,7 +25,7 @@
  *   (YouStep, name + role, comes right after the language step)
  *   footnote + PillButton at the bottom
  *
- * Goal answers are saved to Supabase at the end. Focus / age / income stay on the device (lib/profile).
+ * Goal answers are saved to Supabase at the end. Age range and income are saved to Supabase with the other profile answers; focus stays on the device (lib/profile).
  */
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
