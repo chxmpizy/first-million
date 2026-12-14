@@ -1,6 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
-import { DEFAULT_TASKS, type Pack } from '@/data/default-tasks';
 import { DEFAULT_DEADLINE } from '@/data/roadmap';
 import type { Lang } from '@/lib/i18n';
 import { toDay } from '@/lib/date';
@@ -281,22 +280,19 @@ export type OnboardingAnswers = {
   whyNote: string;
   /** add a savings entry only when it differs from the latest one */
   savings: number | null;
-  /** removed in Task 4 together with the packs screen */
-  packs?: Pack[];
   lang: Lang;
-  /** profile fields are required from Task 4 on (the current onboarding screen does not send them yet) */
-  displayName?: string;
-  role?: Role | null;
-  ageRange?: string | null;
-  wake?: HHMM;
-  bed?: HHMM;
-  workBlocks?: Block[];
-  skills?: Skill[];
-  badHabits?: Habit[];
-  monthlyIncome?: number | null;
-  moneyGoal?: number;
-  goalDate?: string | null;
-  consentVersion?: string;
+  displayName: string;
+  role: Role | null;
+  ageRange: string | null;
+  wake: HHMM;
+  bed: HHMM;
+  workBlocks: Block[];
+  skills: Skill[];
+  badHabits: Habit[];
+  monthlyIncome: number | null;
+  moneyGoal: number;
+  goalDate: string | null;
+  consentVersion: string;
 };
 
 /** Save everything from the setup flow, then mark onboarding done */
@@ -304,19 +300,6 @@ export function useFinishOnboarding() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (a: OnboardingAnswers) => {
-      const packs = a.packs ?? [];
-      if (packs.length) {
-        const rows: TaskInput[] = DEFAULT_TASKS.filter((d) => packs.includes(d.pack)).map((d) => ({
-          title: d.title[a.lang],
-          note: d.note[a.lang],
-          start_time: d.start,
-          end_time: d.end,
-          category: d.category,
-          days: d.days,
-          day: null,
-        }));
-        unwrap(await supabase.from('tasks').insert(rows));
-      }
       if (a.savings !== null) {
         unwrap(
           await supabase
@@ -324,24 +307,6 @@ export function useFinishOnboarding() {
             .insert({ kind: 'nw', amount: a.savings, day: toDay(), note: a.lang === 'th' ? 'ยอดเริ่มต้น' : 'Starting balance' }),
         );
       }
-      const profile =
-        a.consentVersion === undefined
-          ? {}
-          : {
-              display_name: a.displayName ?? '',
-              role: a.role ?? null,
-              age_range: a.ageRange ?? null,
-              wake_time: a.wake ?? '07:00',
-              bed_time: a.bed ?? '23:00',
-              work_blocks: a.workBlocks ?? [],
-              skills: a.skills ?? [],
-              bad_habits: a.badHabits ?? [],
-              monthly_income: a.monthlyIncome ?? null,
-              money_goal: a.moneyGoal ?? 1000000,
-              goal_date: a.goalDate ?? null,
-              consent_version: a.consentVersion,
-              consented_at: new Date().toISOString(),
-            };
       const res = await supabase.from('settings').upsert(
         {
           deadline: a.deadline,
@@ -351,14 +316,26 @@ export function useFinishOnboarding() {
           why_note: a.whyNote,
           tasks_seeded: true,
           onboarded: true,
-          ...profile,
+          display_name: a.displayName,
+          role: a.role,
+          age_range: a.ageRange,
+          wake_time: a.wake,
+          bed_time: a.bed,
+          work_blocks: a.workBlocks,
+          skills: a.skills,
+          bad_habits: a.badHabits,
+          monthly_income: a.monthlyIncome,
+          money_goal: a.moneyGoal,
+          goal_date: a.goalDate,
+          consent_version: a.consentVersion,
+          consented_at: new Date().toISOString(),
           committed_at: new Date().toISOString(),
           updated_at: new Date().toISOString(),
         },
         { onConflict: 'user_id' },
       );
       if (res.error && /column|schema cache/i.test(res.error.message)) {
-        throw new Error('Run supabase/migrations/0003_onboarding.sql in the Supabase SQL Editor, then try again.');
+        throw new Error('Run supabase/migrations/0005_public.sql in the Supabase SQL Editor, then try again.');
       }
       unwrap(res);
     },

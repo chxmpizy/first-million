@@ -3,7 +3,7 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { CATEGORY_ICON, categoryLabel } from '@/components/task-item';
 import { AppText, Chip, Icon, PressableScale } from '@/components/ui';
 import { CategoryColors, Radius, Spacing } from '@/constants/theme';
-import type { Category } from '@/data/default-tasks';
+import type { Category } from '@/lib/tasks';
 import { useTheme } from '@/hooks/use-theme';
 import { useI18n } from '@/lib/i18n';
 

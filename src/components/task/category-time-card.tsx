@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import { CATEGORY_ICON, categoryLabel } from '@/components/task-item';
 import { AppText, Card, Field, Icon, PressableScale } from '@/components/ui';
 import { CategoryColors, Radius, Spacing } from '@/constants/theme';
-import { CATEGORIES, type Category } from '@/data/default-tasks';
+import { CATEGORIES, type Category } from '@/lib/tasks';
 import { useTheme } from '@/hooks/use-theme';
 import { useI18n } from '@/lib/i18n';
 

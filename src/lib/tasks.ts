@@ -1,5 +1,7 @@
-import type { Category } from '@/data/default-tasks';
 import { parseDay } from '@/lib/date';
+
+export type Category = 'deep' | 'client' | 'work' | 'study' | 'health' | 'life';
+export const CATEGORIES: Category[] = ['deep', 'client', 'work', 'study', 'health', 'life'];
 
 export type Task = {
   id: string;

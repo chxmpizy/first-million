@@ -13,12 +13,16 @@
  *      6. InterstitialStep  "You're building a plan that grows with you"
  *      7. FinishStep        deadline from birthday + age, or a date
  *      8. SavingsStep       savings right now
- *      9. PacksStep         starter task packs
- *     10. WhyStep           your reasons
- *     11. RemindersStep     morning / day / evening reminders (local notifications)
- *     12. CommitStep        three promises
- *     13. FeaturesStep      "Your first million starts here"
- *     14. PaywallStep       Pro plan (UI only, first run only)
+ *      9. DayStep           wake, bed and up to 3 work / study blocks
+ *     10. StrengthsStep     skills to use or grow
+ *     11. HabitsStep        habits that get in the way
+ *     12. WhyStep           your reasons
+ *     13. RemindersStep     morning / day / evening reminders (local notifications)
+ *     14. ConsentStep       AI + privacy consent (required)
+ *     15. CommitStep        three promises
+ *     16. FeaturesStep      "Your first million starts here"
+ *     17. PaywallStep       Pro plan (UI only, first run only)
+ *   (YouStep, name + role, comes right after the language step)
  *   footnote + PillButton at the bottom
  *
  * Goal answers are saved to Supabase at the end. Focus / age / income stay on the device (lib/profile).
@@ -33,16 +37,21 @@ import {
   AGES,
   ChoiceStep,
   CommitStep,
+  ConsentStep,
+  DayStep,
+  DEFAULT_BED,
+  DEFAULT_WAKE,
   FeaturesStep,
   finishFrom,
   FinishStep,
   FlowHeader,
   FOCUS,
   FOCUS_DETAILS,
+  HabitsStep,
+  INCOME_VALUE,
   INCOMES,
   InterstitialStep,
   LangStep,
-  PacksStep,
   PaywallPrice,
   PaywallStep,
   PillButton,
@@ -51,28 +60,32 @@ import {
   SHOW_PAYWALL,
   SKIPPABLE,
   STEPS,
+  StrengthsStep,
+  validateGoalDate,
   WhyStep,
+  YouStep,
   type FinishMode,
   type Plan,
 } from '@/components/onboarding';
 import { AppText } from '@/components/ui';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
-import { PACKS, type Pack } from '@/data/default-tasks';
 import { useTheme } from '@/hooks/use-theme';
-import { daysBetween, isValidDay, parseDay } from '@/lib/date';
+import { CONSENT_VERSION } from '@/lib/consent';
+import { daysBetween, isValidDay, parseDay, toDay } from '@/lib/date';
 import { computeFigures } from '@/lib/figures';
 import { useI18n } from '@/lib/i18n';
 import { loadProfile, saveProfile } from '@/lib/profile';
-import { useFinishOnboarding, useMoney, useSettings, useTasks, type Settings } from '@/lib/queries';
+import { useFinishOnboarding, useMoney, useSettings, type Role, type Settings } from '@/lib/queries';
 import { applyReminders, loadReminders, SLOTS, type ReminderSlot, type Reminders } from '@/lib/reminders';
+import type { Habit, Skill } from '@shared/playbooks';
+import type { Block } from '@shared/slots';
 
 export default function OnboardingScreen() {
   const settings = useSettings();
   const money = useMoney();
-  const tasks = useTasks();
   const c = useTheme();
 
-  if (!settings.data || !money.data || !tasks.data) {
+  if (!settings.data || !money.data) {
     return (
       <View style={{ flex: 1, backgroundColor: c.background, alignItems: 'center', justifyContent: 'center' }}>
         <ActivityIndicator color={c.text} />
@@ -81,15 +94,11 @@ export default function OnboardingScreen() {
   }
   const f = computeFigures(money.data);
   return (
-    <Flow
-      settings={settings.data}
-      latestSavings={f.netWorthIsDefault ? null : f.netWorth}
-      taskCount={tasks.data.length}
-    />
+    <Flow settings={settings.data} latestSavings={f.netWorthIsDefault ? null : f.netWorth} />
   );
 }
 
-function Flow({ settings, latestSavings, taskCount }: { settings: Settings; latestSavings: number | null; taskCount: number }) {
+function Flow({ settings, latestSavings }: { settings: Settings; latestSavings: number | null }) {
   const c = useTheme();
   const { t, lang } = useI18n();
   const insets = useSafeAreaInsets();
@@ -112,7 +121,14 @@ function Flow({ settings, latestSavings, taskCount }: { settings: Settings; late
   const [age, setAge] = useState(settings.targetAge || 24);
   const [date, setDate] = useState(settings.deadline);
   const [savings, setSavings] = useState(latestSavings === null ? '' : String(latestSavings));
-  const [packs, setPacks] = useState<Pack[]>(taskCount === 0 ? [...PACKS] : []);
+  const [name, setName] = useState(settings.displayName);
+  const [role, setRole] = useState<Role | null>(settings.role);
+  const [wake, setWake] = useState(settings.wake);
+  const [bed, setBed] = useState(settings.bed);
+  const [blocks, setBlocks] = useState<Block[]>(settings.workBlocks);
+  const [skills, setSkills] = useState<Skill[]>(settings.skills);
+  const [habits, setHabits] = useState<Habit[]>(settings.badHabits);
+  const [consented, setConsented] = useState(false);
   const [reasons, setReasons] = useState<string[]>(settings.whyReasons);
   const [note, setNote] = useState(settings.whyNote);
   const [reminders, setReminders] = useState<Reminders>(loadReminders);
@@ -134,7 +150,9 @@ function Flow({ settings, latestSavings, taskCount }: { settings: Settings; late
   const amount = Number(savings.replace(/[,\s฿]/g, ''));
   const savingsValid = savings.trim() === '' || (Number.isFinite(amount) && amount >= 0);
 
-  const canContinue = step === 'finish' ? !!deadline && !finishError : step === 'savings' ? savingsValid : true;
+  const goalOk = !!deadline && validateGoalDate(deadline, toDay());
+  const canContinue =
+    step === 'finish' ? goalOk && !finishError : step === 'savings' ? savingsValid : step === 'consent' ? consented : true;
 
   function done() {
     saveProfile({ focus, ageRange: ageRange[0] ?? null, income: income[0] ?? null });
@@ -146,8 +164,19 @@ function Flow({ settings, latestSavings, taskCount }: { settings: Settings; late
         whyReasons: reasons,
         whyNote: note.trim(),
         savings: savings.trim() === '' || amount === latestSavings ? null : amount,
-        packs,
         lang,
+        displayName: name.trim(),
+        role,
+        ageRange: ageRange[0] ?? null,
+        wake,
+        bed,
+        workBlocks: blocks,
+        skills,
+        badHabits: habits,
+        monthlyIncome: income[0] ? INCOME_VALUE[income[0] as keyof typeof INCOME_VALUE] ?? null : null,
+        moneyGoal: settings.moneyGoal,
+        goalDate: deadline,
+        consentVersion: CONSENT_VERSION, // Next is disabled on the consent step until the box is ticked
       },
       { onSuccess: () => router.replace('/') },
     );
@@ -180,8 +209,17 @@ function Flow({ settings, latestSavings, taskCount }: { settings: Settings; late
     if (step === 'age') setAgeRange([]);
     if (step === 'income') setIncome([]);
     if (step === 'savings') setSavings('');
-    if (step === 'packs') setPacks([]);
-    if (step === 'why') (setReasons([]), setNote(''));
+    if (step === 'day') {
+      setWake(DEFAULT_WAKE);
+      setBed(DEFAULT_BED);
+      setBlocks([]);
+    }
+    if (step === 'strengths') setSkills([]);
+    if (step === 'habits') setHabits([]);
+    if (step === 'why') {
+      setReasons([]);
+      setNote('');
+    }
     if (step === 'reminders') {
       const off = Object.fromEntries(SLOTS.map((s) => [s, { ...reminders[s], on: false }])) as Reminders;
       setReminders(off);
@@ -213,6 +251,8 @@ function Flow({ settings, latestSavings, taskCount }: { settings: Settings; late
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.scroll}>
         <Animated.View key={step} entering={FadeIn.duration(320)} style={[styles.inner, { flexGrow: 1 }]}>
           {step === 'lang' ? <LangStep /> : null}
+
+          {step === 'you' ? <YouStep name={name} role={role} onName={setName} onRole={setRole} /> : null}
 
           {step === 'focus' ? (
             <ChoiceStep
@@ -264,7 +304,13 @@ function Flow({ settings, latestSavings, taskCount }: { settings: Settings; late
             />
           ) : null}
 
-          {step === 'packs' ? <PacksStep packs={packs} taskCount={taskCount} onChange={setPacks} /> : null}
+          {step === 'day' ? (
+            <DayStep wake={wake} bed={bed} blocks={blocks} onWake={setWake} onBed={setBed} onBlocks={setBlocks} />
+          ) : null}
+
+          {step === 'strengths' ? <StrengthsStep value={skills} onChange={setSkills} /> : null}
+
+          {step === 'habits' ? <HabitsStep value={habits} onChange={setHabits} /> : null}
 
           {step === 'why' ? <WhyStep reasons={reasons} note={note} onReasons={setReasons} onNote={setNote} /> : null}
 
@@ -275,6 +321,8 @@ function Flow({ settings, latestSavings, taskCount }: { settings: Settings; late
               notice={Platform.OS === 'web' ? t('remind_web') : reminderNotice}
             />
           ) : null}
+
+          {step === 'consent' ? <ConsentStep checked={consented} onChange={setConsented} /> : null}
 
           {step === 'commit' ? <CommitStep reasons={reasons} note={note} /> : null}
 

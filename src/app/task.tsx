@@ -17,12 +17,11 @@ import { Alert, Platform, View } from 'react-native';
 import { CategoryTimeCard, DetailsCard, MissingTaskCard, RepeatCard, TaskShell, type RepeatMode } from '@/components/task';
 import { Button } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
-import type { Category } from '@/data/default-tasks';
 import { isValidDay, parseDay, toDay } from '@/lib/date';
 import { useI18n } from '@/lib/i18n';
 import { notify } from '@/lib/notify';
 import { useDeleteTask, useSaveTask, useTasks } from '@/lib/queries';
-import { TIME_RE, type Task } from '@/lib/tasks';
+import { TIME_RE, type Category, type Task } from '@/lib/tasks';
 
 export default function TaskScreen() {
   const { id, day } = useLocalSearchParams<{ id?: string; day?: string }>();

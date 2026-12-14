@@ -7,7 +7,11 @@ export { ChoiceStep } from './choice-step';
 export { InterstitialStep } from './interstitial-step';
 export { FinishStep, type FinishMode } from './finish-step';
 export { SavingsStep } from './savings-step';
-export { PacksStep } from './packs-step';
+export { YouStep } from './you-step';
+export { DayStep } from './day-step';
+export { StrengthsStep } from './strengths-step';
+export { HabitsStep } from './habits-step';
+export { ConsentStep } from './consent-step';
 export { WhyStep } from './why-step';
 export { RemindersStep } from './reminders-step';
 export { TimeWheel } from './time-wheel';
@@ -23,7 +27,14 @@ export {
   FOCUS_DETAILS,
   AGES,
   INCOMES,
-  PACK_STYLE,
+  ROLES,
+  SKILLS,
+  HABITS,
+  INCOME_VALUE,
+  DEFAULT_WAKE,
+  DEFAULT_BED,
+  MAX_BLOCKS,
+  validateGoalDate,
   REASONS,
   finishFrom,
   type Step,
