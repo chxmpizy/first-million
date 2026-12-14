@@ -1,5 +1,7 @@
-import { parseDay } from '@/lib/date';
+import { parseDay, toDay } from '@/lib/date';
+import type { Settings } from '@/lib/queries';
 import type { Category } from '@shared/playbooks';
+import { buildDay, busySlots, fromMin, slotIndexAt, type Block, type DaySlot } from '@shared/slots';
 
 export type { Category };
 export const CATEGORIES: Category[] = ['deep', 'client', 'work', 'study', 'health', 'life'];
@@ -73,3 +75,55 @@ export function sortTasks(a: Task, b: Task): number {
 
 /** Lines of the note, used as steps */
 export const stepsOf = (note: string) => note.split('\n').map((s) => s.trim()).filter(Boolean);
+
+/**
+ * The selected day as 30-minute slots, in waking order (so with bed after midnight the
+ * 00:00-bed slots come last). `nowIndex` is the slot index (0-47) of `now`, or null when
+ * `day` is not today or `now` is outside waking hours.
+ */
+export function todaySlots(a: {
+  day: string;
+  now: Date;
+  settings: Pick<Settings, 'wake' | 'bed' | 'workBlocks'>;
+  tasks: Task[];
+  periods: Map<string, Period>;
+}): { slots: DaySlot[]; nowIndex: number | null } {
+  const weekday = parseDay(a.day).getDay();
+  const slots = buildDay({
+    wake: a.settings.wake,
+    bed: a.settings.bed,
+    blocks: a.settings.workBlocks,
+    weekday,
+    tasks: a.tasks.filter((x) => occursOn(x, a.day, a.periods)),
+  });
+  const idx = slotIndexAt(a.now);
+  const isToday = toDay(a.now) === a.day;
+  return { slots, nowIndex: isToday && slots.some((s) => s.index === idx) ? idx : null };
+}
+
+/** Kind of the work/study block covering a slot on a weekday, or null */
+export function busyKindAt(blocks: Block[], weekday: number, index: number): 'work' | 'study' | null {
+  for (const b of blocks) {
+    if (busySlots([b], weekday).has(index)) return b.kind;
+  }
+  return null;
+}
+
+/**
+ * "Pull next task in": the next unfinished timed task that starts after the current
+ * slot, moved to start at the current slot with the same length.
+ */
+export function pullNextIn(
+  tasks: Task[],
+  now: Date,
+  isDone: (task: Task) => boolean,
+): { id: string; start_time: string; end_time: string } | null {
+  const slotStart = slotIndexAt(now) * 30;
+  const next = tasks
+    .filter((x) => x.start_time && x.end_time && !isDone(x) && toMinutes(x.start_time) > slotStart)
+    .sort((x, y) => toMinutes(x.start_time!) - toMinutes(y.start_time!))[0];
+  if (!next) return null;
+  const len = toMinutes(next.end_time!) - toMinutes(next.start_time!);
+  if (len <= 0) return null;
+  return { id: next.id, start_time: fromMin(slotStart), end_time: fromMin(slotStart + len) };
+}

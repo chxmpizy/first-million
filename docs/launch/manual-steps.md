@@ -44,3 +44,14 @@ Needs the generate-plan function deployed (see above). Run `npx expo start`, ope
 - Turn on airplane mode before the last setup step finishes: the screen shows "We couldn't build your plan" with "Try again" and "Use the standard plan". Turn the network back on and tap either: the plan appears.
 - As a Free user who already has a plan, replay setup (Plan → Settings): after saving, the tabs open straight away and the current plan is unchanged (no error shown).
 - Today tab: a task from a generated period shows only on days inside that period.
+
+## Today view check
+
+Device check (iOS and Android, light and dark mode), with a generated plan:
+
+- Today shows a "Now" card, then one row per waking 30-minute slot. A task longer than 30 minutes is one tall row; work/study blocks show "Work" / "Study".
+- In a free slot the Now card says "Free: pull next task in"; the button moves the next unfinished timed task to the current slot, same length.
+- The Now card updates at :00 and :30 without leaving the screen (60-second timer).
+- Scrolling stays smooth with 32+ rows.
+- With wake 08:00 and bed 01:00, the 00:00-01:00 slots appear at the end of the day.
+- Ticking a task, the summary tiles, history card and week-day picker still work; tasks without a time are listed under "Anytime".

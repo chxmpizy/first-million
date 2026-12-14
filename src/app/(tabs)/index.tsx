@@ -7,34 +7,31 @@
  *   3. SummaryTiles    tasks done + focus time for that day
  *   4. HistoryCard     dark card: last 21 days bar chart + streak
  *   5. CoachCard       opens the AI weekly coach
- *   6. CategoryFilter  chips to filter the list by category
- *   7. TaskSections    the to-do list, grouped by part of day
+ *   6. SlotList        the day as 30-minute slots with a Now card
  *   8. MinimumDayCard  the "minimum day" rule + your reasons
  *
  * This file only loads data and works out the numbers; the components just draw them.
  */
 import { router } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Alert, Platform } from 'react-native';
 
 import {
-  CategoryFilter,
   CoachCard,
   HistoryCard,
   MinimumDayCard,
   SummaryTiles,
-  TaskSections,
+  SlotList,
   TodayHeader,
   WeekDayPicker,
-  type CategoryFilterValue,
 } from '@/components/today';
 import { IconButton, QueryState, Screen, SectionTitle } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import { addDays, parseDay, toDay } from '@/lib/date';
 import { useI18n } from '@/lib/i18n';
 import { usePeriodMap } from '@/lib/plan-queries';
-import { useDeleteTask, useHabitLogs, useSettings, useTasks, useToggleHabit } from '@/lib/queries';
-import { durationMin, occursOn, sortTasks, toMinutes, type Task } from '@/lib/tasks';
+import { useDeleteTask, useHabitLogs, useSaveTask, useSettings, useTasks, useToggleHabit } from '@/lib/queries';
+import { durationMin, occursOn, pullNextIn, sortTasks, todaySlots, type Task } from '@/lib/tasks';
 
 const HISTORY_DAYS = 21;
 
@@ -42,9 +39,15 @@ export default function TodayScreen() {
   const { t, short } = useI18n();
   const { session } = useAuth();
 
+  // re-render every minute so the Now card follows the clock
+  const [, setTick] = useState(0);
+  useEffect(() => {
+    const id = setInterval(() => setTick((n) => n + 1), 60_000);
+    return () => clearInterval(id);
+  }, []);
+
   const now = new Date();
   const today = toDay(now);
-  const nowMin = now.getHours() * 60 + now.getMinutes();
   const since = toDay(addDays(now, -(HISTORY_DAYS - 1)));
   const history = Array.from({ length: HISTORY_DAYS }, (_, i) => toDay(addDays(now, i - (HISTORY_DAYS - 1))));
 
@@ -52,7 +55,6 @@ export default function TodayScreen() {
   const monday = addDays(now, -((now.getDay() + 6) % 7));
   const week = Array.from({ length: 7 }, (_, i) => addDays(monday, i));
   const [selected, setSelected] = useState(today);
-  const [filter, setFilter] = useState<CategoryFilterValue>('all');
 
   const tasks = useTasks();
   const periodMap = usePeriodMap();
@@ -60,6 +62,7 @@ export default function TodayScreen() {
   const logs = useHabitLogs(since);
   const toggle = useToggleHabit(since);
   const del = useDeleteTask();
+  const save = useSaveTask();
   const done = logs.data ?? new Set<string>();
   const all = useMemo(() => [...(tasks.data ?? [])].sort(sortTasks), [tasks.data]);
 
@@ -71,21 +74,22 @@ export default function TodayScreen() {
   const focusMin = dayTasks
     .filter((x) => (x.category === 'deep' || x.category === 'work') && isDone(selected, x))
     .reduce((n, x) => n + durationMin(x), 0);
-  const categories = [...new Set(dayTasks.map((x) => x.category))];
-  const visible = filter === 'all' ? dayTasks : dayTasks.filter((x) => x.category === filter);
-
-  // which task is happening now / next (today only)
-  let nowId: string | undefined;
-  let nextId: string | undefined;
-  if (selected === today) {
-    for (const x of dayTasks) {
-      if (!x.start_time || isDone(today, x)) continue;
-      const s = toMinutes(x.start_time);
-      const e = x.end_time ? toMinutes(x.end_time) : s + 15;
-      if (s <= nowMin && nowMin < e && !nowId) nowId = x.id;
-      else if (s > nowMin && !nextId) nextId = x.id;
-    }
-  }
+  const isTodaySel = selected === today;
+  const { slots, nowIndex } = todaySlots({
+    day: selected,
+    now,
+    settings: settings.data ?? { wake: '07:00', bed: '23:00', workBlocks: [] },
+    tasks: dayTasks,
+    periods: periodMap,
+  });
+  const untimed = dayTasks.filter((x) => !x.start_time || !x.end_time);
+  const pull = isTodaySel ? pullNextIn(dayTasks, now, (x) => isDone(selected, x)) : null;
+  const onPull = () => {
+    const task = pull && dayTasks.find((x) => x.id === pull.id);
+    if (!pull || !task) return;
+    const { id, title, note, category, days, day, remind, source, period_id, period_goal_id } = task;
+    save.mutate({ id, title, note, category, days, day, remind, source, period_id, period_goal_id, start_time: pull.start_time, end_time: pull.end_time });
+  };
 
   // completion per day for the chart
   const bars = history.map((d) => {
@@ -145,15 +149,16 @@ export default function TodayScreen() {
       />
       <QueryState loading={tasks.isLoading || logs.isLoading} error={tasks.error ?? logs.error} />
 
-      <CategoryFilter categories={categories} total={dayTasks.length} value={filter} onChange={setFilter} />
-
-      <TaskSections
-        tasks={visible}
-        loading={tasks.isLoading}
-        filtered={filter !== 'all'}
+      <SlotList
+        slots={slots}
+        nowIndex={nowIndex}
+        tasks={dayTasks}
+        untimed={untimed}
+        blocks={settings.data?.workBlocks ?? []}
+        weekday={parseDay(selected).getDay()}
         isDone={(x) => isDone(selected, x)}
-        nowId={nowId}
-        nextId={nextId}
+        canPull={!!pull}
+        onPull={onPull}
         onToggle={(x) => !x.id.startsWith('tmp-') && toggle.mutate({ day: selected, habitId: x.id, done: !isDone(selected, x) })}
         onEdit={(x) => router.push({ pathname: '/task', params: { id: x.id } })}
         onDelete={confirmDelete}
