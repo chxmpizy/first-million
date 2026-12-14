@@ -1,8 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
-import { DEFAULT_DEADLINE } from '@/data/roadmap';
 import type { Lang } from '@/lib/i18n';
-import { toDay } from '@/lib/date';
+import { addDays, toDay } from '@/lib/date';
 import { supabase } from '@/lib/supabase';
 import type { Task, TaskInput } from '@/lib/tasks';
 import type { Habit, Skill } from '@shared/playbooks';
@@ -234,7 +233,7 @@ function cleanBlocks(v: unknown): Block[] {
 export function rowToSettings(row: Record<string, unknown> | null): Settings {
   const review = num(row?.review_day);
   return {
-    deadline: (row?.deadline as string) ?? DEFAULT_DEADLINE,
+    deadline: (row?.deadline as string) ?? (row?.goal_date as string) ?? toDay(addDays(new Date(), 730)),
     tasksSeeded: Boolean(row?.tasks_seeded),
     onboarded: Boolean(row?.onboarded),
     hasOnboardingColumns: row ? 'onboarded' in row : true,

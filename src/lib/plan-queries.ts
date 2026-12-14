@@ -102,3 +102,47 @@ export function useGeneratePlan() {
       ]),
   });
 }
+
+/** +1 / -1 on a goal's manual adjust. Progress itself is computed (shared/progress), never stored. */
+export function useAdjustGoal() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, delta }: { id: string; delta: 1 | -1 }) => {
+      const row = unwrap(await supabase.from('period_goals').select('adjust').eq('id', id).single()) as { adjust: number };
+      unwrap(await supabase.from('period_goals').update({ adjust: row.adjust + delta }).eq('id', id));
+    },
+    onMutate: async ({ id, delta }) => {
+      await qc.cancelQueries({ queryKey: keys.goals });
+      const prev = qc.getQueryData<PeriodGoal[]>(keys.goals);
+      qc.setQueryData<PeriodGoal[]>(keys.goals, (old) => old?.map((g) => (g.id === id ? { ...g, adjust: g.adjust + delta } : g)));
+      return { prev };
+    },
+    onError: (_e, _v, ctx) => qc.setQueryData(keys.goals, ctx?.prev),
+    onSettled: () => qc.invalidateQueries({ queryKey: keys.goals }),
+  });
+}
+
+export type GoalInput = { id?: string; period_id: string; seq: number; title: string; target: number };
+
+/** Edit a goal's title / target, or add a new one (source 'user') */
+export function useSaveGoal() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, ...input }: GoalInput) => {
+      if (id) unwrap(await supabase.from('period_goals').update({ title: input.title, target: input.target }).eq('id', id));
+      else unwrap(await supabase.from('period_goals').insert({ ...input, source: 'user' }));
+    },
+    onSettled: () => qc.invalidateQueries({ queryKey: keys.goals }),
+  });
+}
+
+/** Edit a period's title or money target */
+export function useSavePeriod() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, ...patch }: { id: string; title?: string; money_target?: number | null }) => {
+      unwrap(await supabase.from('periods').update(patch).eq('id', id));
+    },
+    onSettled: () => qc.invalidateQueries({ queryKey: keys.periods }),
+  });
+}

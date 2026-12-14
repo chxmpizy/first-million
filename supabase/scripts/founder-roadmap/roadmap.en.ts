@@ -2,7 +2,7 @@
  * English version of the roadmap. Same order and ids as roadmap.ts, so ticks are shared
  * between languages. Edit both files when you change the plan.
  */
-import { MILESTONES, type Milestone, type Phase, type Rule, type Week } from '@/data/roadmap';
+import { MILESTONES, type Milestone, type Phase, type Rule, type Week } from './roadmap';
 
 export const WEEKS_EN: Week[] = [
   {

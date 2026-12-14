@@ -55,3 +55,18 @@ Device check (iOS and Android, light and dark mode), with a generated plan:
 - Scrolling stays smooth with 32+ rows.
 - With wake 08:00 and bed 01:00, the 00:00-01:00 slots appear at the end of the day.
 - Ticking a task, the summary tiles, history card and week-day picker still work; tasks without a time are listed under "Anytime".
+
+## Plan tab check
+
+Device check (iOS and Android, light and dark mode), with a generated plan:
+
+- The tab bar shows Today, Plan and Money only. The Weeks and Goals tabs are gone.
+- Plan opens with the money goal card (savings now, percent of the goal, days left), then one card per period. The active period is open; tap a header to open or close another.
+- Each goal shows count/target and a bar. Tick tasks linked to a goal on Today: its count goes up. The + and - buttons change the count by one; it never goes below 0, and the change stays after a restart.
+- Period money shows business income logged inside the period's dates against its target ("Set an income target" appears when there is none). Job and savings entries do not count.
+- Edit a goal's title and target, add a goal, and edit a period's income target. All persist.
+- Language, replay setup, goal date and Sign out are still at the bottom of Plan (until Settings exists).
+- Fresh account with no plan: Plan shows "No plan yet" and "Set up my plan", which opens the plan builder.
+- Search the built app text for the founder's personal roadmap (weeks, milestones, phases, rules): none appear in English or Thai.
+
+Founder one-off (not code): to get your own plan, sign in as yourself, finish setup so your profile is saved, and let setup generate the plan (or replay setup under Plan > Settings as a Plus user). The old personal roadmap is kept only as a writing source in `supabase/scripts/founder-roadmap/`.

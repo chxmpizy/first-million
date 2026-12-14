@@ -2,14 +2,13 @@ import { StyleSheet, View } from 'react-native';
 
 import { AppText, Card, Chip, ProgressBar, Stat } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
-import { GOAL } from '@/data/roadmap';
 import { useTheme } from '@/hooks/use-theme';
 import { baht } from '@/lib/date';
 import type { Figures } from '@/lib/figures';
 import { useI18n } from '@/lib/i18n';
 
 /** Dark card: savings now vs the 1M goal, with days left, business total and this month */
-export function SavingsCard({ f, daysLeft }: { f: Figures; daysLeft: number | null }) {
+export function SavingsCard({ f, goal, daysLeft }: { f: Figures; goal: number; daysLeft: number | null }) {
   const c = useTheme();
   const { t } = useI18n();
   return (
@@ -19,15 +18,15 @@ export function SavingsCard({ f, daysLeft }: { f: Figures; daysLeft: number | nu
           {t('savings_now')}
           {f.netWorthIsDefault ? t('starting_value') : ''}
         </AppText>
-        <Chip label={`${((f.netWorth / GOAL) * 100).toFixed(1)}%`} tone="inverse" />
+        <Chip label={`${((f.netWorth / goal) * 100).toFixed(1)}%`} tone="inverse" />
       </View>
       <AppText variant="number" color={c.onInverse}>
         {baht(f.netWorth)}
       </AppText>
       <AppText variant="caption" color={c.inverseMuted} style={{ marginBottom: Spacing.md }}>
-        {t('of_goal', { goal: baht(GOAL) })}
+        {t('of_goal', { goal: baht(goal) })}
       </AppText>
-      <ProgressBar value={f.netWorth / GOAL} color={c.accent} track={c.inverseSoft} height={12} />
+      <ProgressBar value={f.netWorth / goal} color={c.accent} track={c.inverseSoft} height={12} />
       <View style={[styles.stats, { borderTopColor: c.inverseSoft }]}>
         <Stat
           label={t('days_left')}
