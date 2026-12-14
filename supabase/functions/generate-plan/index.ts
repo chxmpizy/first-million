@@ -16,6 +16,7 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { createClient } from '@supabase/supabase-js';
 
+import { remainingBudget, shouldRetry, type AttemptOutcome } from '../_shared/budget.ts';
 import { canGeneratePlan, isPlus } from '../_shared/limits.ts';
 import { fallbackPlan, planJsonSchema, validatePlan, type DraftPlan, type PlanProfile } from '../_shared/plan.ts';
 import { pickPlaybook, playbookById, type Playbook } from '../_shared/playbooks.ts';
@@ -23,11 +24,16 @@ import { bangkokToday, profileFromSettings } from '../_shared/profile.ts';
 import { freeSlots } from '../_shared/slots.ts';
 
 const MODEL = 'claude-sonnet-5-5';
-const MAX_TOKENS = 32_000;
-/** Per AI call; two calls must fit inside the Edge Function's wall-clock limit */
-const CALL_TIMEOUT_MS = 70_000;
-/** Don't start the retry after this much time has gone by */
-const RETRY_DEADLINE_MS = 75_000;
+const MAX_TOKENS = 16_000;
+/**
+ * Total time for all AI work, counted from the start of the request. Supabase stops a function at
+ * about 150 s, so this leaves room for the playbook fallback and save_plan. Enforced with an abort
+ * signal: the SDK's `timeout` alone stops counting once response headers arrive, so it doesn't
+ * bound a long token stream.
+ */
+const AI_BUDGET_MS = 110_000;
+/** Start the retry only if at least this much of the budget is left */
+const MIN_RETRY_MS = 45_000;
 
 type Lang = 'en' | 'th';
 
@@ -104,8 +110,8 @@ function userPrompt(p: PlanProfile, today: string, retry?: { errors: string[]; p
   return text;
 }
 
-/** One structured-output call. Returns the raw JSON text, or null if the answer is unusable. */
-async function draft(client: Anthropic, system: string, user: string): Promise<string | null> {
+/** One structured-output call, aborted when `remainingMs` runs out. Null text = stopped early (refusal, max_tokens …). */
+async function draft(client: Anthropic, system: string, user: string, remainingMs: number): Promise<string | null> {
   const res = await client.messages
     .stream(
       {
@@ -115,40 +121,55 @@ async function draft(client: Anthropic, system: string, user: string): Promise<s
         output_config: { effort: 'medium', format: { type: 'json_schema', schema: planJsonSchema } },
         messages: [{ role: 'user', content: user }],
       },
-      { timeout: CALL_TIMEOUT_MS, maxRetries: 0 },
+      { timeout: remainingMs, maxRetries: 0, signal: AbortSignal.timeout(remainingMs) },
     )
     .finalMessage();
-  if (res.stop_reason !== 'end_turn') return null; // refusal, max_tokens …
+  if (res.stop_reason !== 'end_turn') return null;
   return res.content.flatMap((b) => (b.type === 'text' ? [b.text] : [])).join('');
 }
 
-/** Claude's plan, validated; one retry with the errors. Null on any failure (caller falls back). */
-async function aiPlan(apiKey: string, pb: Playbook, p: PlanProfile, today: string): Promise<DraftPlan | null> {
-  const started = Date.now();
+/**
+ * Claude's plan, validated; one retry with the errors after a validation failure if the budget allows.
+ * Null on any failure, abort or stop (caller falls back to the playbook).
+ */
+async function aiPlan(
+  apiKey: string,
+  pb: Playbook,
+  p: PlanProfile,
+  today: string,
+  startMs: number,
+): Promise<DraftPlan | null> {
   const client = new Anthropic({ apiKey });
   const system = systemPrompt(pb);
   let retry: { errors: string[]; previous: string } | undefined;
   for (let attempt = 0; attempt < 2; attempt++) {
-    if (attempt > 0 && Date.now() - started > RETRY_DEADLINE_MS) return null;
-    let text: string | null;
+    const remainingMs = remainingBudget(startMs, Date.now(), AI_BUDGET_MS);
+    if (remainingMs <= 0) return null;
+    let outcome: AttemptOutcome;
     try {
-      text = await draft(client, system, userPrompt(p, today, retry));
+      const text = await draft(client, system, userPrompt(p, today, retry), remainingMs);
+      if (text === null) {
+        outcome = 'stopped';
+      } else {
+        let raw: unknown;
+        try {
+          raw = JSON.parse(text);
+        } catch {
+          raw = undefined;
+        }
+        const check = raw === undefined ? null : validatePlan(raw, p, today);
+        if (check?.ok) return { ...check.plan, source: 'ai' };
+        const errors = check ? check.errors : ['reply was not valid JSON'];
+        console.warn('generate-plan: plan rejected', errors.length, errors.slice(0, 5));
+        retry = { errors, previous: text.slice(0, 20_000) };
+        outcome = 'invalid';
+      }
     } catch (e) {
-      console.error('generate-plan: AI call failed', e instanceof Anthropic.APIError ? e.status : '', (e as Error).message);
-      return null;
+      console.error('generate-plan: AI call failed or timed out', e instanceof Anthropic.APIError ? e.status : '', (e as Error).message);
+      outcome = 'error';
     }
-    if (text === null) continue;
-    let raw: unknown;
-    try {
-      raw = JSON.parse(text);
-    } catch {
-      retry = { errors: ['reply was not valid JSON'], previous: text.slice(0, 20_000) };
-      continue;
-    }
-    const check = validatePlan(raw, p, today);
-    if (check.ok) return { ...check.plan, source: 'ai' };
-    console.warn('generate-plan: plan rejected', check.errors.length, check.errors.slice(0, 5));
-    retry = { errors: check.errors, previous: text.slice(0, 20_000) };
+    const left = remainingBudget(startMs, Date.now(), AI_BUDGET_MS);
+    if (!shouldRetry({ outcome, remainingMs: left, minMs: MIN_RETRY_MS })) return null;
   }
   return null;
 }
@@ -156,6 +177,7 @@ async function aiPlan(apiKey: string, pb: Playbook, p: PlanProfile, today: strin
 /* ---------- handler ---------- */
 
 Deno.serve(async (req) => {
+  const startMs = Date.now();
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
   if (req.method !== 'POST') return json({ error: 'method_not_allowed' }, 405);
 
@@ -225,7 +247,7 @@ Deno.serve(async (req) => {
   // plan: AI first, playbook fallback on any failure
   const apiKey = Deno.env.get('ANTHROPIC_API_KEY');
   const fallback = () => fallbackPlan(profile, playbook, today);
-  let plan: DraftPlan = (apiKey ? await aiPlan(apiKey, playbook, profile, today) : null) ?? fallback();
+  let plan: DraftPlan = (apiKey ? await aiPlan(apiKey, playbook, profile, today, startMs) : null) ?? fallback();
 
   let saved = await db.rpc('save_plan', { p_user: userId, p_from: today, p_plan: plan });
   if (saved.error && plan.source === 'ai') {
