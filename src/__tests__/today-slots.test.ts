@@ -70,21 +70,29 @@ describe('busyKindAt', () => {
 });
 
 describe('pullNextIn', () => {
+  const one = { day, days: [] as number[] };
   const tasks = [
-    task({ id: 'a', start_time: '08:00', end_time: '08:30' }),
-    task({ id: 'b', start_time: '14:00', end_time: '15:30' }),
-    task({ id: 'c', start_time: '16:00', end_time: '16:30' }),
-    task({ id: 'u', start_time: null, end_time: null }),
+    task({ id: 'a', start_time: '08:00', end_time: '08:30', ...one }),
+    task({ id: 'r', start_time: '11:00', end_time: '11:30' }), // recurring
+    task({ id: 'b', start_time: '14:00', end_time: '15:30', ...one }),
+    task({ id: 'c', start_time: '16:00', end_time: '16:30', ...one }),
+    task({ id: 'u', start_time: null, end_time: null, ...one }),
   ];
-  it('moves the next unfinished timed task to the current slot, keeping length', () => {
-    const r = pullNextIn(tasks, at(10, 40), () => false);
-    expect(r).toEqual({ id: 'b', start_time: '10:30', end_time: '12:00' });
+  it('moves the next unfinished one-off task to the current slot, keeping length', () => {
+    expect(pullNextIn(tasks, at(10, 40), () => false)).toEqual({ id: 'b', start_time: '10:30', end_time: '12:00' });
+  });
+  it('skips a recurring task later today and pulls the one-off after it', () => {
+    expect(pullNextIn(tasks, at(10, 40), () => false)?.id).toBe('b');
+    expect(pullNextIn([tasks[1]], at(10, 40), () => false)).toBeNull();
   });
   it('skips done tasks', () => {
-    const r = pullNextIn(tasks, at(10, 40), (x) => x.id === 'b');
-    expect(r?.id).toBe('c');
+    expect(pullNextIn(tasks, at(10, 40), (x) => x.id === 'b')?.id).toBe('c');
   });
   it('returns null when nothing is ahead', () => {
     expect(pullNextIn(tasks, at(20, 0), () => false)).toBeNull();
+  });
+  it('never produces an end past 24:00 (guarded; a later start always keeps the end earlier)', () => {
+    const late = task({ id: 'x', start_time: '23:30', end_time: '23:59', ...one });
+    expect(pullNextIn([late], at(23, 10), () => false)).toEqual({ id: 'x', start_time: '23:00', end_time: '23:29' });
   });
 });

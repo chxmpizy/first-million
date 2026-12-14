@@ -110,7 +110,7 @@ export function busyKindAt(blocks: Block[], weekday: number, index: number): 'wo
 }
 
 /**
- * "Pull next task in": the next unfinished timed task that starts after the current
+ * "Pull next task in": the next unfinished timed one-off task (dated, not recurring) that starts after the current
  * slot, moved to start at the current slot with the same length.
  */
 export function pullNextIn(
@@ -120,10 +120,13 @@ export function pullNextIn(
 ): { id: string; start_time: string; end_time: string } | null {
   const slotStart = slotIndexAt(now) * 30;
   const next = tasks
-    .filter((x) => x.start_time && x.end_time && !isDone(x) && toMinutes(x.start_time) > slotStart)
+    .filter((x) => {
+      if (!x.day || !x.start_time || !x.end_time || isDone(x)) return false; // one-off tasks only
+      const len = toMinutes(x.end_time) - toMinutes(x.start_time);
+      return toMinutes(x.start_time) > slotStart && len > 0 && slotStart + len <= 24 * 60;
+    })
     .sort((x, y) => toMinutes(x.start_time!) - toMinutes(y.start_time!))[0];
   if (!next) return null;
   const len = toMinutes(next.end_time!) - toMinutes(next.start_time!);
-  if (len <= 0) return null;
   return { id: next.id, start_time: fromMin(slotStart), end_time: fromMin(slotStart + len) };
 }
