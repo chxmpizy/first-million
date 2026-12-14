@@ -118,7 +118,7 @@ function Flow({ settings, latestSavings }: { settings: Settings; latestSavings: 
   const [income, setIncome] = useState<string[]>(profile.income ? [profile.income] : []);
   const [mode, setMode] = useState<FinishMode>(settings.birthday || !settings.onboarded ? 'age' : 'date');
   const [birthday, setBirthday] = useState(settings.birthday ?? '');
-  const [age, setAge] = useState(settings.targetAge || 24);
+  const [age, setAge] = useState(settings.targetAge || 30);
   const [date, setDate] = useState(settings.deadline);
   const [savings, setSavings] = useState(latestSavings === null ? '' : String(latestSavings));
   const [name, setName] = useState(settings.displayName);

@@ -107,6 +107,8 @@ export function useGeneratePlan() {
 export function useAdjustGoal() {
   const qc = useQueryClient();
   return useMutation({
+    // taps run one after another: each reads the stored adjust, so parallel runs would lose taps
+    scope: { id: 'adjust-goal' },
     mutationFn: async ({ id, delta }: { id: string; delta: 1 | -1 }) => {
       const row = unwrap(await supabase.from('period_goals').select('adjust').eq('id', id).single()) as { adjust: number };
       unwrap(await supabase.from('period_goals').update({ adjust: row.adjust + delta }).eq('id', id));

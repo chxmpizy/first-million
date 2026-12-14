@@ -66,7 +66,7 @@ export function GoalRow({
             {count}/{goal.target}
           </AppText>
         </View>
-        <IconButton icon="minus" label={t('goal_minus')} size={40} onPress={() => onAdjust(-1)} />
+        <IconButton icon="minus" label={t('goal_minus')} size={40} onPress={() => count > 0 && onAdjust(-1)} />
         <IconButton icon="plus" label={t('goal_plus')} size={40} onPress={() => onAdjust(1)} />
         <IconButton icon="edit" label={t('goal_edit')} size={40} onPress={() => setEditing(true)} />
       </View>

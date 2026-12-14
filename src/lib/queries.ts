@@ -233,12 +233,12 @@ function cleanBlocks(v: unknown): Block[] {
 export function rowToSettings(row: Record<string, unknown> | null): Settings {
   const review = num(row?.review_day);
   return {
-    deadline: (row?.deadline as string) ?? (row?.goal_date as string) ?? toDay(addDays(new Date(), 730)),
+    deadline: (row?.goal_date as string) ?? (row?.deadline as string) ?? toDay(addDays(new Date(), 730)),
     tasksSeeded: Boolean(row?.tasks_seeded),
     onboarded: Boolean(row?.onboarded),
     hasOnboardingColumns: row ? 'onboarded' in row : true,
     birthday: (row?.birthday as string | null) ?? null,
-    targetAge: Number(row?.target_age ?? 24),
+    targetAge: Number(row?.target_age ?? 30),
     whyReasons: (row?.why_reasons as string[]) ?? [],
     whyNote: (row?.why_note as string) ?? '',
     displayName: str(row?.display_name, ''),
@@ -359,7 +359,7 @@ export function useSaveDeadline() {
       unwrap(
         await supabase
           .from('settings')
-          .upsert({ deadline, updated_at: new Date().toISOString() }, { onConflict: 'user_id' }),
+          .upsert({ deadline, goal_date: deadline, updated_at: new Date().toISOString() }, { onConflict: 'user_id' }),
       );
     },
     onSettled: () => qc.invalidateQueries({ queryKey: keys.settings }),
