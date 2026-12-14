@@ -34,3 +34,13 @@ curl -X POST <url> -H "Authorization: Bearer <test user JWT>" -H "Content-Type: 
 - A second call as a Free user returns `403 {"error":"plus_required"}`.
 - With `ANTHROPIC_API_KEY` unset (remove it from the env file for a local run), the first call for a fresh user still returns `200` with `"source": "playbook"`.
 - A user with no goal date returns `400 {"error":"profile_incomplete"}`; no token returns `401`.
+
+## Plan-ready check
+
+Needs the generate-plan function deployed (see above). Run `npx expo start`, open on iOS with a fresh test account:
+
+- Finish setup. A spinner with "Building your plan" shows (it may take a minute or two), then "Your plan is ready" lists the first period with its dates, its goals, up to 3 timed tasks for today and up to 3 playbook principles. "Start today" opens the tabs.
+- Switch the app to Thai before setup: every string on the screen is Thai, including the principles.
+- Turn on airplane mode before the last setup step finishes: the screen shows "We couldn't build your plan" with "Try again" and "Use the standard plan". Turn the network back on and tap either: the plan appears.
+- As a Free user who already has a plan, replay setup (Plan → Settings): after saving, the tabs open straight away and the current plan is unchanged (no error shown).
+- Today tab: a task from a generated period shows only on days inside that period.

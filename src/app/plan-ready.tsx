@@ -1,0 +1,190 @@
+/**
+ * Shown right after setup. Builds the plan (generate-plan Edge Function, up to ~2 minutes), then
+ * shows the first period, its goals, today's first tasks and the playbook's first principles.
+ * A Free user replaying setup gets `plus_required`: skip quietly, keep the current plan.
+ */
+import { router, useLocalSearchParams } from 'expo-router';
+import { useEffect, useMemo, useRef } from 'react';
+import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { PillButton } from '@/components/onboarding';
+import { AppText, Card, SectionTitle } from '@/components/ui';
+import { MaxContentWidth, Spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
+import { parseDay, toDay } from '@/lib/date';
+import { useI18n } from '@/lib/i18n';
+import { PlanError, useGeneratePlan, useGoals, usePeriodMap, usePeriods } from '@/lib/plan-queries';
+import { useSettings, useTasks } from '@/lib/queries';
+import { occursOn, sortTasks } from '@/lib/tasks';
+import { playbookById } from '@shared/playbooks';
+
+export default function PlanReadyScreen() {
+  const c = useTheme();
+  const insets = useSafeAreaInsets();
+  const { t, lang, short } = useI18n();
+  const { mode: modeParam } = useLocalSearchParams<{ mode?: string }>();
+  const generate = useGeneratePlan();
+  const started = useRef(false);
+
+  const settings = useSettings();
+  const periods = usePeriods();
+  const goals = useGoals();
+  const tasks = useTasks();
+  const periodMap = usePeriodMap();
+
+  const run = (mode: 'first' | 'retune') =>
+    generate.mutate(
+      { mode },
+      {
+        // a Free user replaying setup: keep the current plan and go on
+        onError: (e) => {
+          if (e instanceof PlanError && e.code === 'plus_required') router.replace('/(tabs)');
+        },
+      },
+    );
+
+  useEffect(() => {
+    if (started.current) return; // React strict mode runs effects twice in dev
+    started.current = true;
+    run(modeParam === 'retune' ? 'retune' : 'first');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const first = periods.data?.[0];
+  const firstGoals = useMemo(() => (goals.data ?? []).filter((g) => g.period_id === first?.id), [goals.data, first?.id]);
+  const todayTasks = useMemo(() => {
+    const today = toDay();
+    return (tasks.data ?? [])
+      .filter((x) => x.start_time && occursOn(x, today, periodMap))
+      .sort(sortTasks)
+      .slice(0, 3);
+  }, [tasks.data, periodMap]);
+  const principles = (settings.data?.playbookId ? playbookById(settings.data.playbookId)?.principles : undefined)?.slice(0, 3) ?? [];
+
+  const wrap = (children: React.ReactNode) => (
+    <View style={{ flex: 1, backgroundColor: c.background }}>{children}</View>
+  );
+
+  // plus_required is handled in onError (we navigate away); keep the spinner up meanwhile
+  const skipping = generate.error instanceof PlanError && generate.error.code === 'plus_required';
+
+  if (generate.isPending || generate.isIdle || skipping) {
+    return wrap(
+      <View style={styles.center}>
+        <ActivityIndicator color={c.text} size="large" />
+        <AppText variant="title" style={styles.text}>
+          {t('pr_generating')}
+        </AppText>
+        <AppText muted style={styles.text}>
+          {t('pr_generating_sub')}
+        </AppText>
+      </View>,
+    );
+  }
+
+  if (generate.isError) {
+    const profile = generate.error.code === 'profile_incomplete';
+    return wrap(
+      <View style={[styles.center, { paddingBottom: insets.bottom + Spacing.lg }]}>
+        <AppText variant="title" style={styles.text}>
+          {t('pr_error_title')}
+        </AppText>
+        <AppText muted style={styles.text}>
+          {profile ? t('pr_error_profile') : t('pr_error_body')}
+        </AppText>
+        <View style={styles.actions}>
+          {!profile ? <PillButton label={t('pr_retry')} onPress={() => run('first')} /> : null}
+          {!profile ? <PillButton tone="plain" label={t('pr_standard')} onPress={() => run('first')} /> : null}
+          {profile ? <PillButton label={t('pr_start')} onPress={() => router.replace('/(tabs)')} /> : null}
+        </View>
+      </View>,
+    );
+  }
+
+  return wrap(
+    <>
+      <ScrollView
+        contentContainerStyle={{
+          paddingTop: insets.top + Spacing.xl,
+          paddingHorizontal: Spacing.lg,
+          paddingBottom: Spacing.xl,
+        }}>
+        <View style={styles.inner}>
+          <AppText variant="title">{t('pr_ready_title')}</AppText>
+          <AppText muted style={{ marginTop: Spacing.xs }}>
+            {t('pr_ready_sub')}
+          </AppText>
+
+          {first ? (
+            <>
+              <SectionTitle title={t('pr_first_period')} />
+              <Card>
+                <AppText weight="semibold">{first.title}</AppText>
+                <AppText variant="caption">
+                  {short(parseDay(first.start_date))} - {short(parseDay(first.end_date))}
+                </AppText>
+              </Card>
+            </>
+          ) : (
+            <AppText muted style={{ marginTop: Spacing.lg }}>
+              {t('pr_no_plan')}
+            </AppText>
+          )}
+
+          {firstGoals.length ? (
+            <>
+              <SectionTitle title={t('pr_goals')} />
+              <Card>
+                {firstGoals.map((g) => (
+                  <AppText key={g.id}>{`• ${g.title}`}</AppText>
+                ))}
+              </Card>
+            </>
+          ) : null}
+
+          <SectionTitle title={t('pr_today')} />
+          <Card>
+            {todayTasks.length ? (
+              todayTasks.map((x) => (
+                <View key={x.id} style={styles.row}>
+                  <AppText variant="caption" style={{ width: 48 }}>
+                    {x.start_time}
+                  </AppText>
+                  <AppText style={{ flex: 1 }}>{x.title}</AppText>
+                </View>
+              ))
+            ) : (
+              <AppText muted>{t('pr_today_none')}</AppText>
+            )}
+          </Card>
+
+          {principles.length ? (
+            <>
+              <SectionTitle title={t('pr_principles')} />
+              <Card>
+                {principles.map((p, i) => (
+                  <AppText key={i}>{`• ${p[lang]}`}</AppText>
+                ))}
+              </Card>
+            </>
+          ) : null}
+        </View>
+      </ScrollView>
+      <View style={[styles.footer, { paddingBottom: insets.bottom + Spacing.lg }]}>
+        <View style={styles.inner}>
+          <PillButton label={t('pr_start')} onPress={() => router.replace('/(tabs)')} />
+        </View>
+      </View>
+    </>,
+  );
+}
+
+const styles = StyleSheet.create({
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: Spacing.md, paddingHorizontal: Spacing.xl },
+  text: { textAlign: 'center' },
+  actions: { width: '100%', maxWidth: MaxContentWidth, gap: Spacing.sm, marginTop: Spacing.lg },
+  inner: { width: '100%', maxWidth: MaxContentWidth, alignSelf: 'center', gap: Spacing.sm },
+  row: { flexDirection: 'row', gap: Spacing.sm },
+  footer: { paddingHorizontal: Spacing.lg, paddingTop: Spacing.sm },
+});

@@ -74,6 +74,7 @@ function RootNavigator({ client }: { client: QueryClient }) {
       <Stack screenOptions={{ headerShown: false, animation: 'fade' }}>
         <Stack.Protected guard={!!session && !needsSetup}>
           <Stack.Screen name="(tabs)" />
+          <Stack.Screen name="plan-ready" options={{ animation: 'fade', gestureEnabled: false }} />
           <Stack.Screen name="task" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
           <Stack.Screen name="coach" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
         </Stack.Protected>

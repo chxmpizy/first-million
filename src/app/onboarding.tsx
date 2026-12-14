@@ -178,7 +178,10 @@ function Flow({ settings, latestSavings }: { settings: Settings; latestSavings: 
         goalDate: deadline,
         consentVersion: CONSENT_VERSION, // Next is disabled on the consent step until the box is ticked
       },
-      { onSuccess: () => router.replace('/') },
+      {
+        // setup is saved; build the plan next (a replay re-tunes, and a Free user's replay is skipped quietly there)
+        onSuccess: () => router.replace({ pathname: '/plan-ready', params: { mode: replay ? 'retune' : 'first' } }),
+      },
     );
   }
 

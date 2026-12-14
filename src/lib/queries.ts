@@ -369,7 +369,7 @@ export function useSaveDeadline() {
 
 /* ---------- to-do list ---------- */
 
-const TASK_COLS = 'id, title, note, start_time, end_time, category, days, day, created_at';
+const TASK_COLS = 'id, title, note, start_time, end_time, category, days, day, created_at, period_id, period_goal_id, source, remind';
 
 export function useTasks() {
   return useQuery({
@@ -392,7 +392,18 @@ export function useSaveTask() {
       qc.setQueryData<Task[]>(keys.tasks, (old = []) =>
         id
           ? old.map((t) => (t.id === id ? { ...t, ...input } : t))
-          : [...old, { ...input, id: `tmp-${Date.now()}`, created_at: new Date().toISOString() }],
+          : [
+              ...old,
+              {
+                period_id: null,
+                period_goal_id: null,
+                source: 'user',
+                remind: false,
+                ...input,
+                id: `tmp-${Date.now()}`,
+                created_at: new Date().toISOString(),
+              },
+            ],
       );
       return { prev };
     },

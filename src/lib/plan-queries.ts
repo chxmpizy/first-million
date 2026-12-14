@@ -1,0 +1,101 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMemo } from 'react';
+
+import { useI18n } from '@/lib/i18n';
+import { supabase } from '@/lib/supabase';
+import type { Period } from '@/lib/tasks';
+
+export type { Period };
+export type PeriodGoal = {
+  id: string;
+  period_id: string;
+  seq: number;
+  title: string;
+  target: number;
+  adjust: number;
+  source: string;
+};
+
+const keys = {
+  periods: ['periods'] as const,
+  goals: ['period_goals'] as const,
+};
+
+function unwrap<T>(res: { data: T | null; error: { message: string } | null }): T {
+  if (res.error) throw new Error(res.error.message);
+  return res.data as T;
+}
+
+export function usePeriods() {
+  return useQuery({
+    queryKey: keys.periods,
+    queryFn: async (): Promise<Period[]> => {
+      const rows = unwrap(
+        await supabase
+          .from('periods')
+          .select('id, seq, title, start_date, end_date, money_target')
+          .order('seq', { ascending: true }),
+      ) as (Omit<Period, 'money_target'> & { money_target: number | string | null })[];
+      // Postgres numeric arrives as a string through PostgREST
+      return rows.map((r) => ({ ...r, money_target: r.money_target === null ? null : Number(r.money_target) }));
+    },
+  });
+}
+
+/** periods by id, for occursOn; undefined data gives an empty map (period tasks stay hidden until loaded) */
+export function usePeriodMap(): Map<string, Period> {
+  const { data } = usePeriods();
+  return useMemo(() => new Map((data ?? []).map((p) => [p.id, p])), [data]);
+}
+
+export function useGoals() {
+  return useQuery({
+    queryKey: keys.goals,
+    queryFn: async () =>
+      unwrap(
+        await supabase
+          .from('period_goals')
+          .select('id, period_id, seq, title, target, adjust, source')
+          .order('seq', { ascending: true }),
+      ) as PeriodGoal[],
+  });
+}
+
+export type PlanErrorCode = 'plus_required' | 'profile_incomplete' | 'failed';
+
+export class PlanError extends Error {
+  constructor(
+    public code: PlanErrorCode,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+const CODES: PlanErrorCode[] = ['plus_required', 'profile_incomplete', 'failed'];
+
+/** Ask the generate-plan Edge Function for a plan. It can take up to ~2 minutes; there is no client timeout. */
+export function useGeneratePlan() {
+  const qc = useQueryClient();
+  const { lang } = useI18n();
+  return useMutation<{ periods: number; source: 'ai' | 'playbook' }, PlanError, { mode: 'first' | 'retune' }>({
+    mutationFn: async ({ mode }) => {
+      const { data, error } = await supabase.functions.invoke('generate-plan', { body: { mode, lang } });
+      if (error) {
+        let body: { error?: string } = {};
+        const ctx = (error as { context?: unknown }).context;
+        if (ctx instanceof Response) body = await ctx.json().catch(() => ({}));
+        const code = CODES.find((c) => c === body.error) ?? 'failed';
+        throw new PlanError(code, error.message);
+      }
+      return data as { periods: number; source: 'ai' | 'playbook' };
+    },
+    onSettled: () =>
+      Promise.all([
+        qc.invalidateQueries({ queryKey: keys.periods }),
+        qc.invalidateQueries({ queryKey: keys.goals }),
+        qc.invalidateQueries({ queryKey: ['tasks'] }),
+        qc.invalidateQueries({ queryKey: ['settings'] }),
+      ]),
+  });
+}

@@ -32,6 +32,7 @@ import { IconButton, QueryState, Screen, SectionTitle } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import { addDays, parseDay, toDay } from '@/lib/date';
 import { useI18n } from '@/lib/i18n';
+import { usePeriodMap } from '@/lib/plan-queries';
 import { useDeleteTask, useHabitLogs, useSettings, useTasks, useToggleHabit } from '@/lib/queries';
 import { durationMin, occursOn, sortTasks, toMinutes, type Task } from '@/lib/tasks';
 
@@ -54,6 +55,7 @@ export default function TodayScreen() {
   const [filter, setFilter] = useState<CategoryFilterValue>('all');
 
   const tasks = useTasks();
+  const periodMap = usePeriodMap();
   const settings = useSettings();
   const logs = useHabitLogs(since);
   const toggle = useToggleHabit(since);
@@ -62,7 +64,7 @@ export default function TodayScreen() {
   const all = useMemo(() => [...(tasks.data ?? [])].sort(sortTasks), [tasks.data]);
 
   const isDone = (day: string, task: Task) => done.has(`${day}_${task.id}`);
-  const onDay = (day: string) => all.filter((x) => occursOn(x, day));
+  const onDay = (day: string) => all.filter((x) => occursOn(x, day, periodMap));
 
   const dayTasks = onDay(selected);
   const doneCount = dayTasks.filter((x) => isDone(selected, x)).length;
