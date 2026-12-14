@@ -1,5 +1,6 @@
 import {
   buildDay,
+  busySlots,
   freeSlots,
   onGrid,
   taskSlots,
@@ -21,6 +22,12 @@ test('wakingSlots wraps past midnight', () => {
 });
 test('taskSlots covers partial slots', () =>
   expect(taskSlots('09:15', '09:45')).toEqual([18, 19]));
+test('zero-length task or block is empty, but wake == bed is a full day', () => {
+  expect(taskSlots('09:00', '09:00')).toEqual([]);
+  const z: Block = { days: [1], start: '09:00', end: '09:00', kind: 'work' };
+  expect(busySlots([z], 1).size).toBe(0);
+  expect(wakingSlots('07:00', '07:00').length).toBe(48);
+});
 test('onGrid', () => {
   expect(onGrid('09:30')).toBe(true);
   expect(onGrid('09:15')).toBe(false);
@@ -42,6 +49,7 @@ test('buildDay marks planned over busy and skips untimed tasks', () => {
     ],
   });
   expect(d.find((x) => x.index === 18)!.kind).toBe('busy');
+  expect(d.find((x) => x.index === 19)!.kind).toBe('planned');
   expect(d.find((x) => x.index === 19)!.taskId).toBe('a');
   expect(d.some((x) => x.taskId === 'b')).toBe(false);
 });

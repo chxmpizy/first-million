@@ -30,7 +30,7 @@ export function onGrid(t: HHMM): boolean {
 }
 
 // Slots from floor(start) to ceil(end); wraps past 00:00 when end <= start
-// (an equal start and end is a full day).
+// (equal start and end is a full day; only wakingSlots relies on that).
 function slotRange(start: HHMM, end: HHMM): number[] {
   const first = Math.floor(toMin(start) / SLOT_MIN);
   let last = Math.ceil(toMin(end) / SLOT_MIN);
@@ -48,12 +48,14 @@ export function busySlots(blocks: Block[], weekday: number): Set<number> {
   const out = new Set<number>();
   for (const b of blocks) {
     if (!b.days.includes(weekday)) continue;
+    if (toMin(b.start) === toMin(b.end)) continue;
     for (const s of slotRange(b.start, b.end)) out.add(s);
   }
   return out;
 }
 
 export function taskSlots(start: HHMM, end: HHMM): number[] {
+  if (toMin(start) === toMin(end)) return [];
   return slotRange(start, end);
 }
 
