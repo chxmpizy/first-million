@@ -1,6 +1,7 @@
 import { parseDay } from '@/lib/date';
+import type { Category } from '@shared/playbooks';
 
-export type Category = 'deep' | 'client' | 'work' | 'study' | 'health' | 'life';
+export type { Category };
 export const CATEGORIES: Category[] = ['deep', 'client', 'work', 'study', 'health', 'life'];
 
 export type Task = {
