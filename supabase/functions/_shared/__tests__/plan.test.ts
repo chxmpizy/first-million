@@ -271,3 +271,20 @@ test('planJsonSchema describes periods with goals and tasks', () => {
     expect.arrayContaining(['title', 'note', 'category', 'days', 'start', 'end', 'goalSeq', 'remind']),
   );
 });
+
+test('planJsonSchema only uses keywords structured outputs accept', () => {
+  // Structured outputs: no type arrays (use anyOf), no string/number/array constraints
+  const banned = ['pattern', 'minLength', 'maxLength', 'minimum', 'maximum', 'multipleOf', 'minItems', 'maxItems', 'uniqueItems'];
+  const walk = (node: unknown, path: string) => {
+    if (Array.isArray(node)) return node.forEach((n, i) => walk(n, `${path}[${i}]`));
+    if (typeof node !== 'object' || node === null) return;
+    const o = node as Record<string, unknown>;
+    if ('type' in o) expect([path, typeof o.type]).toEqual([path, 'string']);
+    for (const k of banned) expect([path, k in o]).toEqual([path, false]);
+    if (o.type === 'object') expect([path, o.additionalProperties]).toEqual([path, false]);
+    for (const [k, v] of Object.entries(o)) if (k !== 'enum') walk(v, `${path}.${k}`);
+  };
+  walk(planJsonSchema, '$');
+  const task = (planJsonSchema as any).properties.periods.items.properties.tasks.items.properties;
+  expect(task.goalSeq.anyOf).toEqual([{ type: 'integer' }, { type: 'null' }]);
+});

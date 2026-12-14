@@ -13,3 +13,24 @@ Run `npx expo start`, open on iOS and go through setup (also try the replay entr
 - Skip the schedule, strengths and habits steps: the plan should use wake 07:00, bed 23:00, no blocks, no skills, no habits. The name may be left empty.
 - A goal date of today or earlier keeps Continue disabled on the finish step.
 - After finishing, the `settings` row in Supabase has the new columns filled in (display_name, role, age_range, wake_time, bed_time, work_blocks, skills, bad_habits, monthly_income, money_goal, goal_date, consent_version, consented_at). No starter tasks are inserted any more.
+
+## generate-plan Edge Function
+
+Deploy and set the secret (from the repo root):
+
+```bash
+npx supabase functions deploy generate-plan
+npx supabase secrets set ANTHROPIC_API_KEY=<your key>   # skip if already set for weekly-coach
+```
+
+Checks (local: `npx supabase functions serve generate-plan --env-file supabase/.env.local`, URL `http://localhost:54321/functions/v1/generate-plan`; deployed: `https://<project>.supabase.co/functions/v1/generate-plan`). Use a test user who finished onboarding (goal date set):
+
+```bash
+curl -X POST <url> -H "Authorization: Bearer <test user JWT>" -H "Content-Type: application/json" \
+  -d '{"mode":"first","lang":"en"}'
+```
+
+- Returns `200 {"periods": N, "source": "ai"}` and rows appear in `periods`, `period_goals` and `tasks` (and `settings.plan_generated_at`, `playbook_id`, `playbook_version` are set).
+- A second call as a Free user returns `403 {"error":"plus_required"}`.
+- With `ANTHROPIC_API_KEY` unset (remove it from the env file for a local run), the first call for a fresh user still returns `200` with `"source": "playbook"`.
+- A user with no goal date returns `400 {"error":"profile_incomplete"}`; no token returns `401`.

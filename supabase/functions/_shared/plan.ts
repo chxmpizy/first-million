@@ -322,7 +322,11 @@ export function fallbackPlan(p: PlanProfile, pb: Playbook, today: string): Draft
 
 // ---------------------------------------------------------------- planJsonSchema
 
-/** JSON schema for Claude's structured output; mirrors DraftPlan (without `source`, which the server sets) */
+/**
+ * JSON schema for Claude's structured output; mirrors DraftPlan (without `source`, which the server sets).
+ * Kept to what structured outputs accept: nullables are `anyOf` (no type arrays), and limits such as
+ * lengths, counts and the HH:MM grid live in descriptions only. validatePlan re-checks all of them.
+ */
 export const planJsonSchema = {
   type: 'object',
   additionalProperties: false,
@@ -340,7 +344,10 @@ export const planJsonSchema = {
           title: { type: 'string', description: `1–${MAX_TITLE} characters` },
           start: { type: 'string', format: 'date', description: 'YYYY-MM-DD' },
           end: { type: 'string', format: 'date', description: 'YYYY-MM-DD' },
-          moneyTarget: { type: ['number', 'null'], description: 'Money to earn in this period, or null' },
+          moneyTarget: {
+            anyOf: [{ type: 'number' }, { type: 'null' }],
+            description: 'Money to earn in this period, or null',
+          },
           goals: {
             type: 'array',
             description: `1–${MAX_GOALS} goals`,
@@ -370,13 +377,15 @@ export const planJsonSchema = {
                   description: 'Distinct weekdays, 0 = Sunday … 6 = Saturday; at least one',
                   items: { type: 'integer', enum: [0, 1, 2, 3, 4, 5, 6] },
                 },
-                start: { type: 'string', pattern: '^([01][0-9]|2[0-3]):(00|30)$', description: 'HH:MM on :00 or :30' },
+                start: { type: 'string', description: 'HH:MM (24-hour) on :00 or :30, e.g. 18:30' },
                 end: {
                   type: 'string',
-                  pattern: '^([01][0-9]|2[0-3]):(00|30)$',
-                  description: 'HH:MM on :00 or :30, later than start on the same clock day',
+                  description: 'HH:MM (24-hour) on :00 or :30, later than start on the same clock day',
                 },
-                goalSeq: { type: ['integer', 'null'], description: "seq of a goal in this period, or null" },
+                goalSeq: {
+                  anyOf: [{ type: 'integer' }, { type: 'null' }],
+                  description: 'seq of a goal in this period, or null',
+                },
                 remind: { type: 'boolean' },
               },
             },
