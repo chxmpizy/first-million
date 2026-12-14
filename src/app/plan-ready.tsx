@@ -14,7 +14,7 @@ import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { parseDay, toDay } from '@/lib/date';
 import { useI18n } from '@/lib/i18n';
-import { PlanError, useGeneratePlan, useGoals, usePeriodMap, usePeriods } from '@/lib/plan-queries';
+import { PlanError, planModeFrom, useGeneratePlan, useGoals, usePeriodMap, usePeriods } from '@/lib/plan-queries';
 import { useSettings, useTasks } from '@/lib/queries';
 import { occursOn, sortTasks } from '@/lib/tasks';
 import { playbookById } from '@shared/playbooks';
@@ -24,6 +24,7 @@ export default function PlanReadyScreen() {
   const insets = useSafeAreaInsets();
   const { t, lang, short } = useI18n();
   const { mode: modeParam } = useLocalSearchParams<{ mode?: string }>();
+  const initialMode = planModeFrom(modeParam);
   const generate = useGeneratePlan();
   const started = useRef(false);
 
@@ -47,7 +48,7 @@ export default function PlanReadyScreen() {
   useEffect(() => {
     if (started.current) return; // React strict mode runs effects twice in dev
     started.current = true;
-    run(modeParam === 'retune' ? 'retune' : 'first');
+    run(initialMode);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -94,9 +95,15 @@ export default function PlanReadyScreen() {
           {profile ? t('pr_error_profile') : t('pr_error_body')}
         </AppText>
         <View style={styles.actions}>
-          {!profile ? <PillButton label={t('pr_retry')} onPress={() => run('first')} /> : null}
+          {!profile ? <PillButton label={t('pr_retry')} onPress={() => run(initialMode)} /> : null}
           {!profile ? <PillButton tone="plain" label={t('pr_standard')} onPress={() => run('first')} /> : null}
-          {profile ? <PillButton label={t('pr_start')} onPress={() => router.replace('/(tabs)')} /> : null}
+          {profile ? (
+            <PillButton
+              label={t('pr_setup')}
+              onPress={() => router.replace({ pathname: '/onboarding', params: { replay: '1' } })}
+            />
+          ) : null}
+          {profile ? <PillButton tone="plain" label={t('pr_skip')} onPress={() => router.replace('/(tabs)')} /> : null}
         </View>
       </View>,
     );

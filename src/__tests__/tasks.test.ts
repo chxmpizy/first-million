@@ -1,6 +1,9 @@
-import { describe, expect, it } from '@jest/globals';
+import { describe, expect, it, jest } from '@jest/globals';
 
+import { planModeFrom } from '@/lib/plan-queries';
 import { occursOn, type Period, type Task } from '@/lib/tasks';
+
+jest.mock('@/lib/supabase', () => ({ supabase: {} }));
 
 const base: Task = {
   id: 't1',
@@ -62,5 +65,13 @@ describe('occursOn without a period', () => {
   it('behaves as before for one-off tasks', () => {
     expect(occursOn({ ...base, day: '2026-01-07', days: [] }, '2026-01-07')).toBe(true);
     expect(occursOn({ ...base, day: '2026-01-07', days: [] }, '2026-01-08')).toBe(false);
+  });
+});
+
+describe('planModeFrom', () => {
+  it('keeps retune and defaults everything else to first', () => {
+    expect(planModeFrom('retune')).toBe('retune');
+    expect(planModeFrom('first')).toBe('first');
+    expect(planModeFrom(undefined)).toBe('first');
   });
 });

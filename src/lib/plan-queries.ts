@@ -61,6 +61,9 @@ export function useGoals() {
   });
 }
 
+/** Route param -> generation mode; anything but 'retune' is the first-setup mode */
+export const planModeFrom = (v: unknown): 'first' | 'retune' => (v === 'retune' ? 'retune' : 'first');
+
 export type PlanErrorCode = 'plus_required' | 'profile_incomplete' | 'failed';
 
 export class PlanError extends Error {
