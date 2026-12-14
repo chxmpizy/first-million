@@ -6,6 +6,8 @@ import type { Lang } from '@/lib/i18n';
 import { toDay } from '@/lib/date';
 import { supabase } from '@/lib/supabase';
 import type { Task, TaskInput } from '@/lib/tasks';
+import type { Habit, Skill } from '@shared/playbooks';
+import type { Block, HHMM } from '@shared/slots';
 
 export type MoneyKind = 'biz' | 'job' | 'nw';
 export type MoneyEntry = { id: string; day: string; kind: MoneyKind; amount: number; note: string };
@@ -156,6 +158,8 @@ export function useDeleteMoney() {
 
 /* ---------- ตั้งค่า ---------- */
 
+export type Role = 'student' | 'employee' | 'freelancer' | 'owner' | 'other';
+
 export type Settings = {
   deadline: string;
   tasksSeeded: boolean;
@@ -167,25 +171,104 @@ export type Settings = {
   targetAge: number;
   whyReasons: string[];
   whyNote: string;
+  displayName: string;
+  role: Role | null;
+  ageRange: string | null;
+  wake: HHMM;
+  bed: HHMM;
+  workBlocks: Block[];
+  skills: Skill[];
+  badHabits: Habit[];
+  monthlyIncome: number | null;
+  moneyGoal: number;
+  goalDate: string | null;
+  playbookId: string | null;
+  planGeneratedAt: string | null;
+  consentVersion: string | null;
+  /** 0 = Sunday */
+  reviewDay: number;
 };
+
+const ROLES: Role[] = ['student', 'employee', 'freelancer', 'owner', 'other'];
+const SKILLS: Skill[] = ['ai', 'coding', 'content', 'writing', 'design', 'sales', 'other'];
+const HABITS: Habit[] = ['dopamine', 'distraction', 'excuses', 'procrastination', 'lazy', 'confidence'];
+const HHMM_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+function str(v: unknown, fallback: string): string {
+  return typeof v === 'string' && v ? v : fallback;
+}
+function hhmm(v: unknown, fallback: HHMM): HHMM {
+  return typeof v === 'string' && HHMM_RE.test(v) ? v : fallback;
+}
+/** Postgres numeric arrives as a string through PostgREST */
+function num(v: unknown): number | null {
+  if (v === null || v === undefined || v === '') return null;
+  const n = Number(v);
+  return Number.isFinite(n) ? n : null;
+}
+function pick<T extends string>(v: unknown, allowed: readonly T[]): T[] {
+  return Array.isArray(v) ? v.filter((x): x is T => typeof x === 'string' && (allowed as readonly string[]).includes(x)) : [];
+}
+function cleanBlocks(v: unknown): Block[] {
+  if (!Array.isArray(v)) return [];
+  const out: Block[] = [];
+  for (const b of v) {
+    if (!b || typeof b !== 'object') continue;
+    const { days, start, end, kind } = b as Record<string, unknown>;
+    if (
+      !Array.isArray(days) ||
+      !days.every((d) => Number.isInteger(d) && (d as number) >= 0 && (d as number) <= 6) ||
+      typeof start !== 'string' ||
+      !HHMM_RE.test(start) ||
+      typeof end !== 'string' ||
+      !HHMM_RE.test(end) ||
+      (kind !== 'work' && kind !== 'study')
+    ) {
+      continue;
+    }
+    out.push({ days: days as number[], start, end, kind });
+  }
+  return out;
+}
+
+/** Pure: turns a (possibly partial / untrusted) settings row into Settings */
+export function rowToSettings(row: Record<string, unknown> | null): Settings {
+  const review = num(row?.review_day);
+  return {
+    deadline: (row?.deadline as string) ?? DEFAULT_DEADLINE,
+    tasksSeeded: Boolean(row?.tasks_seeded),
+    onboarded: Boolean(row?.onboarded),
+    hasOnboardingColumns: row ? 'onboarded' in row : true,
+    birthday: (row?.birthday as string | null) ?? null,
+    targetAge: Number(row?.target_age ?? 24),
+    whyReasons: (row?.why_reasons as string[]) ?? [],
+    whyNote: (row?.why_note as string) ?? '',
+    displayName: str(row?.display_name, ''),
+    role: ROLES.find((r) => r === row?.role) ?? null,
+    ageRange: typeof row?.age_range === 'string' ? row.age_range : null,
+    wake: hhmm(row?.wake_time, '07:00'),
+    bed: hhmm(row?.bed_time, '23:00'),
+    workBlocks: cleanBlocks(row?.work_blocks),
+    skills: pick(row?.skills, SKILLS),
+    badHabits: pick(row?.bad_habits, HABITS),
+    monthlyIncome: num(row?.monthly_income),
+    moneyGoal: num(row?.money_goal) ?? 1000000,
+    goalDate: typeof row?.goal_date === 'string' ? row.goal_date : null,
+    playbookId: typeof row?.playbook_id === 'string' ? row.playbook_id : null,
+    planGeneratedAt: typeof row?.plan_generated_at === 'string' ? row.plan_generated_at : null,
+    consentVersion: typeof row?.consent_version === 'string' ? row.consent_version : null,
+    reviewDay: review !== null && Number.isInteger(review) && review >= 0 && review <= 6 ? review : 0,
+  };
+}
 
 export function useSettings(enabled = true) {
   return useQuery({
     queryKey: keys.settings,
     enabled,
     queryFn: async (): Promise<Settings> => {
-      // select * so the app still works before migration 0003 is run
+      // select * so the app still works before migrations are run
       const row = unwrap(await supabase.from('settings').select('*').maybeSingle()) as Record<string, unknown> | null;
-      return {
-        deadline: (row?.deadline as string) ?? DEFAULT_DEADLINE,
-        tasksSeeded: Boolean(row?.tasks_seeded),
-        onboarded: Boolean(row?.onboarded),
-        hasOnboardingColumns: row ? 'onboarded' in row : true,
-        birthday: (row?.birthday as string | null) ?? null,
-        targetAge: Number(row?.target_age ?? 24),
-        whyReasons: (row?.why_reasons as string[]) ?? [],
-        whyNote: (row?.why_note as string) ?? '',
-      };
+      return rowToSettings(row);
     },
   });
 }
@@ -198,8 +281,22 @@ export type OnboardingAnswers = {
   whyNote: string;
   /** add a savings entry only when it differs from the latest one */
   savings: number | null;
-  packs: Pack[];
+  /** removed in Task 4 together with the packs screen */
+  packs?: Pack[];
   lang: Lang;
+  /** profile fields are required from Task 4 on (the current onboarding screen does not send them yet) */
+  displayName?: string;
+  role?: Role | null;
+  ageRange?: string | null;
+  wake?: HHMM;
+  bed?: HHMM;
+  workBlocks?: Block[];
+  skills?: Skill[];
+  badHabits?: Habit[];
+  monthlyIncome?: number | null;
+  moneyGoal?: number;
+  goalDate?: string | null;
+  consentVersion?: string;
 };
 
 /** Save everything from the setup flow, then mark onboarding done */
@@ -207,8 +304,9 @@ export function useFinishOnboarding() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (a: OnboardingAnswers) => {
-      if (a.packs.length) {
-        const rows: TaskInput[] = DEFAULT_TASKS.filter((d) => a.packs.includes(d.pack)).map((d) => ({
+      const packs = a.packs ?? [];
+      if (packs.length) {
+        const rows: TaskInput[] = DEFAULT_TASKS.filter((d) => packs.includes(d.pack)).map((d) => ({
           title: d.title[a.lang],
           note: d.note[a.lang],
           start_time: d.start,
@@ -226,6 +324,24 @@ export function useFinishOnboarding() {
             .insert({ kind: 'nw', amount: a.savings, day: toDay(), note: a.lang === 'th' ? 'ยอดเริ่มต้น' : 'Starting balance' }),
         );
       }
+      const profile =
+        a.consentVersion === undefined
+          ? {}
+          : {
+              display_name: a.displayName ?? '',
+              role: a.role ?? null,
+              age_range: a.ageRange ?? null,
+              wake_time: a.wake ?? '07:00',
+              bed_time: a.bed ?? '23:00',
+              work_blocks: a.workBlocks ?? [],
+              skills: a.skills ?? [],
+              bad_habits: a.badHabits ?? [],
+              monthly_income: a.monthlyIncome ?? null,
+              money_goal: a.moneyGoal ?? 1000000,
+              goal_date: a.goalDate ?? null,
+              consent_version: a.consentVersion,
+              consented_at: new Date().toISOString(),
+            };
       const res = await supabase.from('settings').upsert(
         {
           deadline: a.deadline,
@@ -235,6 +351,7 @@ export function useFinishOnboarding() {
           why_note: a.whyNote,
           tasks_seeded: true,
           onboarded: true,
+          ...profile,
           committed_at: new Date().toISOString(),
           updated_at: new Date().toISOString(),
         },
