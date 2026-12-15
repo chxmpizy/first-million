@@ -16,3 +16,67 @@ export function isPlus(e: Entitlement | null, now: Date): boolean {
 export function canGeneratePlan(a: { plus: boolean; planGeneratedAt: string | null }): boolean {
   return a.plus || a.planGeneratedAt === null;
 }
+
+/* ---------- coach limits ---------- */
+
+/** Free: coach reviews per calendar month (Asia/Bangkok) */
+export const FREE_MONTHLY = 4;
+/** Plus: silent fair-use cap per Bangkok day */
+export const PLUS_DAILY = 10;
+/** Asia/Bangkok is UTC+7 all year (no daylight saving) */
+export const BKK_OFFSET_MIN = 420;
+
+const OFFSET_MS = BKK_OFFSET_MIN * 60_000;
+const DAY_MS = 86_400_000;
+
+/** Bangkok wall-clock date parts of an instant */
+function bkkParts(now: Date): { y: number; m: number; d: number } {
+  const local = new Date(now.getTime() + OFFSET_MS);
+  return { y: local.getUTCFullYear(), m: local.getUTCMonth(), d: local.getUTCDate() };
+}
+
+/** 00:00 on the 1st of the current Bangkok month, as a UTC instant */
+export function bangkokMonthStart(now: Date): Date {
+  const { y, m } = bkkParts(now);
+  return new Date(Date.UTC(y, m, 1) - OFFSET_MS);
+}
+
+/** 00:00 of the current Bangkok day, as a UTC instant */
+export function bangkokDayStart(now: Date): Date {
+  const { y, m, d } = bkkParts(now);
+  return new Date(Date.UTC(y, m, d) - OFFSET_MS);
+}
+
+/** 00:00 on the 1st of the next Bangkok month, as a UTC instant */
+function nextBangkokMonthStart(now: Date): Date {
+  const { y, m } = bkkParts(now);
+  return new Date(Date.UTC(y, m + 1, 1) - OFFSET_MS);
+}
+
+/** `left` is null for Plus (the daily cap is silent fair use, not shown) */
+export type Allowance =
+  | { allowed: true; left: number | null }
+  | { allowed: false; reason: 'free_monthly' | 'plus_daily'; nextAt: string };
+
+/**
+ * May the user get another coach review now? `createdAt` = timestamps of their saved (successful)
+ * reviews; only those inside the current Bangkok month (Free) or day (Plus) count.
+ */
+export function coachAllowance(a: { plus: boolean; createdAt: string[]; now: Date }): Allowance {
+  const since = (a.plus ? bangkokDayStart(a.now) : bangkokMonthStart(a.now)).getTime();
+  let used = 0;
+  for (const s of a.createdAt) {
+    const t = Date.parse(s);
+    if (Number.isFinite(t) && t >= since) used++;
+  }
+  if (a.plus) {
+    if (used >= PLUS_DAILY) {
+      return { allowed: false, reason: 'plus_daily', nextAt: new Date(since + DAY_MS).toISOString() };
+    }
+    return { allowed: true, left: null };
+  }
+  if (used >= FREE_MONTHLY) {
+    return { allowed: false, reason: 'free_monthly', nextAt: nextBangkokMonthStart(a.now).toISOString() };
+  }
+  return { allowed: true, left: FREE_MONTHLY - used };
+}

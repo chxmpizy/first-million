@@ -1,25 +1,44 @@
 // First Million: AI weekly coach
 //
-// The app calls this function once a week. It reads the user's own numbers (goal date,
-// savings, income, to-do completion), asks Claude for a short review plus 3 tasks the
-// user can add in one tap, saves the review and returns it.
+// POST { lang: 'en' | 'th', today?: 'YYYY-MM-DD' } with the user's JWT.
+// Reads the user's own numbers (money goal and goal date from their profile, savings, income,
+// to-do completion, the active plan period and its goals, the habits they named, their playbook's
+// principles), asks Claude for a short review plus 3 tasks the user can add in one tap, saves the
+// review and returns it.
+//
+// Limits (coachAllowance in _shared/limits.ts, Asia/Bangkok calendar): Free 4 per month, Plus 10
+// per day (silent fair use). Checked before the AI call; only a saved (successful) review counts.
+//
+// Responses: 200 { id, lang, stats, review, created_at, remaining } (remaining is null for Plus)
+//            400 { error: 'profile_incomplete' } · 401 { error: 'unauthorized' }
+//            429 { error: 'limit_reached', reason: 'free_monthly' | 'plus_daily', next_at }
+//            422 refused · 500 server_not_configured / db_error · 502 coach_failed · 503 busy
 //
 // Secrets (set with `supabase secrets set`):
 //   ANTHROPIC_API_KEY    required, never shipped in the app
-//   COACH_WEEKLY_LIMIT   optional, reviews per user per 7 days (default 3)
 // SUPABASE_URL and the secret key (SUPABASE_SECRET_KEYS, or the legacy SUPABASE_SERVICE_ROLE_KEY)
 // are provided by Supabase automatically.
+//
+// Privacy: only whitelisted numbers and labels go to the AI. Never the name or email.
 
 import Anthropic from '@anthropic-ai/sdk';
 import { createClient } from '@supabase/supabase-js';
 
+import { remainingBudget } from '../_shared/budget.ts';
+import { bangkokMonthStart, coachAllowance, isPlus } from '../_shared/limits.ts';
+import { playbookById } from '../_shared/playbooks.ts';
+import { bangkokToday } from '../_shared/profile.ts';
+import { goalProgress, periodMoney, periodStatus } from '../_shared/progress.ts';
+
 const MODEL = 'claude-haiku-5-5';
-const GOAL = 1_000_000;
-const STARTING_SAVINGS = 8_000;
-const DEFAULT_DEADLINE = '2029-01-24';
-const WEEKLY_LIMIT = Number(Deno.env.get('COACH_WEEKLY_LIMIT') ?? 3) || 3;
+const DEFAULT_GOAL = 1_000_000;
 const DAY_MS = 86_400_000;
 const MONTH_DAYS = 30.44;
+/**
+ * Time for the AI call, counted from the start of the request. Supabase stops a function at about
+ * 150 s; enforced with an abort signal (the SDK's `timeout` alone stops counting once headers arrive).
+ */
+const AI_BUDGET_MS = 100_000;
 
 const CATEGORIES = ['deep', 'client', 'work', 'study', 'health', 'life'] as const;
 type Category = (typeof CATEGORIES)[number];
@@ -80,19 +99,37 @@ const REVIEW_SCHEMA = {
 type Suggestion = { title: string; note: string; category: Category; days: number[]; reason: string };
 type Review = { headline: string; summary: string; wins: string[]; focus: string; suggestions: Suggestion[] };
 
-const SYSTEM = `You are the weekly coach inside "First Million To-Do", an app for young people in Thailand saving their first 1,000,000 baht by a set date, mostly by building their own small business (finding clients, doing focused work) alongside study or a job.
+/** What each bad-habit id in the stats means (ids come from onboarding) */
+const HABIT_MEANING = {
+  dopamine: 'chasing quick dopamine (endless scrolling, short videos, games)',
+  distraction: 'getting distracted while working',
+  excuses: 'making excuses',
+  procrastination: 'procrastinating',
+  lazy: 'feeling lazy / low energy',
+  confidence: 'low confidence (avoids reaching out, pricing, showing work)',
+} as const;
+
+const SYSTEM = `You are the weekly coach inside "First Million", an app for young people in Thailand working toward their own money goal by a set date, mostly by building their own small business (finding clients, doing focused work) alongside study or a job.
 
 Each week you get the user's real numbers as JSON and write a short, honest weekly review.
 
+The JSON includes:
+- goal: their own money goal and goal date; savings: where they are and the pace needed.
+- active_period: the current stage of their plan, its dates, its goals with progress (count of target) and the business income logged in it against its target. Coach toward these goals first.
+- bad_habits: habits they told us get in their way. Meanings: ${Object.entries(HABIT_MEANING).map(([k, v]) => `${k} = ${v}`).join('; ')}.
+- principles: the principles of the path (playbook) their plan follows.
+
 How to coach:
 - Start from the pace numbers. Say plainly whether they are on track, close, or behind, and what that means in baht per month. If there is not enough savings history yet, say what to log so next week's review can judge pace.
-- Point to specific tasks from their list by name: what they kept doing and what they skipped.
-- Be warm and direct, like a mentor a few years older. No shaming, no hype, no emojis.
-- Suggest exactly 3 tasks for next week. Each must be small enough to start this week, tied to earning more, saving more, or protecting the habits that make that possible. Prefer client outreach, selling, raising prices, shipping work, tracking spending, and fixing the habit they missed most. Do not repeat a task they already have unless you change it meaningfully.
+- Point to specific tasks and period goals by name: what they kept doing and what they skipped.
+- If the week shows signs of one of their named bad habits (skipped tasks, low completion), name it kindly and specifically, and give one small, concrete counter-move (for example: phone in another room for the first 30 minutes of deep work). Treat it as a normal obstacle, never a character flaw. No shaming, no guilt, no lectures.
+- Be warm and direct, like a mentor a few years older. No hype, no emojis.
+- Suggest exactly 3 tasks for next week. Each must be small enough to start this week and move an active period goal, earning, saving, or the habit that is getting in the way. Prefer client outreach, selling, raising prices, shipping work, tracking spending, and fixing the habit they missed most. Do not repeat a task they already have unless you change it meaningfully.
 - Use the "days" field for recurring tasks (for example [1,3,5]) and an empty array for a one-off task.
 
 Limits:
-- You coach habits, business building, income and spending. You do not give investment advice: never recommend specific stocks, funds, crypto, trading, loans, or financial products, and never promise returns. If investing comes up, say that is a question for a licensed financial adviser.
+- You coach habits, business building, income and spending. You do not give investment advice: never recommend specific stocks, funds, crypto, trading, loans, or financial products. If investing comes up, say that is a question for a licensed financial adviser.
+- Never promise or imply guaranteed income or results. Talk about the plan, structure and proven paths, not certain outcomes.
 - Use only the numbers you are given. Do not invent figures.
 - Keep it short: the whole review should read in under a minute.`;
 
@@ -110,6 +147,7 @@ function secretKey(): string | undefined {
 /* ---------- handler ---------- */
 
 Deno.serve(async (req) => {
+  const startMs = Date.now();
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
   if (req.method !== 'POST') return json({ error: 'method_not_allowed' }, 405);
 
@@ -134,55 +172,61 @@ Deno.serve(async (req) => {
     /* empty body is fine */
   }
   const lang: Lang = body.lang === 'th' ? 'th' : 'en';
-  const serverToday = new Date().toISOString().slice(0, 10);
+  const now = new Date();
+  const serverToday = bangkokToday(now);
   // the phone's date, so "this week" matches what the user sees (allow a day of time zone difference)
   const today = isDay(body.today) && Math.abs(between(serverToday, body.today)) <= 1 ? body.today : serverToday;
 
-  // weekly limit
-  const since = new Date(Date.now() - 7 * DAY_MS).toISOString();
-  const recent = await db
-    .from('coach_reviews')
-    .select('created_at')
-    .eq('user_id', userId)
-    .gte('created_at', since)
-    .order('created_at', { ascending: true });
-  if (recent.error) {
-    return json({ error: 'db_error', message: 'Run supabase/migrations/0004_coach.sql first. ' + recent.error.message }, 500);
-  }
-  if ((recent.data?.length ?? 0) >= WEEKLY_LIMIT) {
-    const oldest = Date.parse(recent.data![0].created_at);
-    return json(
-      { error: 'limit_reached', limit: WEEKLY_LIMIT, next_at: new Date(oldest + 7 * DAY_MS).toISOString() },
-      429,
-    );
+  // limit: Free 4 per Bangkok month, Plus 10 per Bangkok day. The month start is never later than
+  // the day start, so reviews since the month start cover both.
+  const [recent, ent] = await Promise.all([
+    db
+      .from('coach_reviews')
+      .select('created_at')
+      .eq('user_id', userId)
+      .gte('created_at', bangkokMonthStart(now).toISOString()),
+    db.from('entitlements').select('plus, expires_at').eq('user_id', userId).maybeSingle(),
+  ]);
+  if (recent.error) return json({ error: 'db_error', message: recent.error.message }, 500);
+  if (ent.error) return json({ error: 'db_error', message: ent.error.message }, 500);
+  const plus = isPlus((ent.data ?? null) as { plus: boolean; expires_at: string | null } | null, now);
+  const createdAt = ((recent.data ?? []) as { created_at: string }[]).map((r) => r.created_at);
+  const allowance = coachAllowance({ plus, createdAt, now });
+  if (!allowance.allowed) {
+    return json({ error: 'limit_reached', reason: allowance.reason, next_at: allowance.nextAt }, 429);
   }
 
   // the user's numbers
-  let stats: ReturnType<typeof buildStats>;
+  let stats: Stats | null;
   try {
-    stats = await loadStats(db, userId, today);
+    stats = await loadStats(db, userId, today, lang);
   } catch (e) {
     return json({ error: 'db_error', message: (e as Error).message }, 500);
   }
+  if (!stats) return json({ error: 'profile_incomplete' }, 400);
 
   // ask the coach
   const client = new Anthropic({ apiKey });
+  const remainingMs = remainingBudget(startMs, Date.now(), AI_BUDGET_MS);
   let review: Review;
   try {
-    const res = await client.messages.create({
-      model: MODEL,
-      max_tokens: 8000,
-      system: SYSTEM,
-      output_config: { effort: 'medium', format: { type: 'json_schema', schema: REVIEW_SCHEMA } },
-      messages: [
-        {
-          role: 'user',
-          content:
-            `Write my weekly review. Reply in ${lang === 'th' ? 'Thai (natural, casual-polite Thai; keep app words like "deep work" in English if that is how they appear in my task list)' : 'English'}.\n\n` +
-            `My numbers:\n${JSON.stringify(stats, null, 2)}`,
-        },
-      ],
-    });
+    const res = await client.messages.create(
+      {
+        model: MODEL,
+        max_tokens: 8000,
+        system: SYSTEM,
+        output_config: { effort: 'medium', format: { type: 'json_schema', schema: REVIEW_SCHEMA } },
+        messages: [
+          {
+            role: 'user',
+            content:
+              `Write my weekly review. Reply in ${lang === 'th' ? 'Thai (natural, casual-polite Thai; keep app words like "deep work" in English if that is how they appear in my task list)' : 'English'}.\n\n` +
+              `My numbers:\n${JSON.stringify(stats, null, 2)}`,
+          },
+        ],
+      },
+      { timeout: remainingMs, maxRetries: 0, signal: AbortSignal.timeout(remainingMs) },
+    );
     if (res.stop_reason === 'refusal') return json({ error: 'refused' }, 422);
     if (res.stop_reason === 'max_tokens') return json({ error: 'coach_failed', message: 'Answer was cut off.' }, 502);
     const text = res.content.flatMap((b) => (b.type === 'text' ? [b.text] : [])).join('');
@@ -196,6 +240,7 @@ Deno.serve(async (req) => {
     return json({ error: 'coach_failed', message: (e as Error).message }, 502);
   }
 
+  // only a saved review counts toward the limit
   const saved = await db
     .from('coach_reviews')
     .insert({ user_id: userId, lang, stats, review, model: MODEL })
@@ -203,7 +248,7 @@ Deno.serve(async (req) => {
     .single();
   if (saved.error) return json({ error: 'db_error', message: saved.error.message }, 500);
 
-  return json({ ...saved.data, remaining: Math.max(0, WEEKLY_LIMIT - (recent.data?.length ?? 0) - 1) });
+  return json({ ...saved.data, remaining: allowance.left === null ? null : Math.max(0, allowance.left - 1) });
 });
 
 /** Keep only well-formed fields; the database limits title to 200 and note to 2000 characters */
@@ -232,48 +277,108 @@ function clean(raw: Review): Review {
 
 // deno-lint-ignore no-explicit-any
 type Db = ReturnType<typeof createClient<any>>;
-type TaskRow = { id: string; title: string; category: string; days: number[]; day: string | null; created_at: string };
+type TaskRow = {
+  id: string;
+  title: string;
+  category: string;
+  days: number[];
+  day: string | null;
+  created_at: string;
+  period_id: string | null;
+  period_goal_id: string | null;
+};
 type MoneyRow = { day: string; kind: 'biz' | 'job' | 'nw'; amount: number | string };
+type PeriodRow = { id: string; seq: number; title: string; start_date: string; end_date: string; money_target: number | string | null };
+type GoalRow = { id: string; period_id: string; seq: number; title: string; target: number; adjust: number };
+type LogRow = { day: string; habit_id: string };
+type Stats = ReturnType<typeof buildStats>;
 
-async function loadStats(db: Db, userId: string, today: string) {
-  const weekStart = shift(today, -6);
-  const [settings, money, tasks, logs] = await Promise.all([
+/** Null when the user has no goal date yet (caller answers 400 profile_incomplete) */
+async function loadStats(db: Db, userId: string, today: string, lang: Lang): Promise<Stats | null> {
+  const [settings, money, tasks, periods] = await Promise.all([
     db.from('settings').select('*').eq('user_id', userId).maybeSingle(),
     db.from('money_entries').select('day, kind, amount').eq('user_id', userId).order('day', { ascending: true }),
-    db.from('tasks').select('id, title, category, days, day, created_at').eq('user_id', userId),
-    db.from('habit_logs').select('day, habit_id').eq('user_id', userId).gte('day', weekStart).lte('day', today),
+    db
+      .from('tasks')
+      .select('id, title, category, days, day, created_at, period_id, period_goal_id')
+      .eq('user_id', userId),
+    db
+      .from('periods')
+      .select('id, seq, title, start_date, end_date, money_target')
+      .eq('user_id', userId)
+      .order('start_date', { ascending: true }),
   ]);
-  for (const r of [settings, money, tasks, logs]) if (r.error) throw new Error(r.error.message);
-  return buildStats(
+  for (const r of [settings, money, tasks, periods]) if (r.error) throw new Error(r.error.message);
+  const row = (settings.data ?? {}) as Record<string, unknown>;
+  const deadline = isDay(row.goal_date) ? row.goal_date : isDay(row.deadline) ? row.deadline : null;
+  if (!deadline) return null;
+
+  const periodRows = (periods.data ?? []) as PeriodRow[];
+  const active = periodRows.find((p) => periodStatus(p, today) === 'active') ?? null;
+  const goals = active
+    ? await db
+        .from('period_goals')
+        .select('id, period_id, seq, title, target, adjust')
+        .eq('user_id', userId)
+        .eq('period_id', active.id)
+        .order('seq', { ascending: true })
+    : { data: [] as GoalRow[], error: null };
+  if (goals.error) throw new Error(goals.error.message);
+
+  // logs for the last 7 days, and for the whole active period (goal progress)
+  const weekStart = shift(today, -6);
+  const logsFrom = active && active.start_date < weekStart ? active.start_date : weekStart;
+  const logs = await db
+    .from('habit_logs')
+    .select('day, habit_id')
+    .eq('user_id', userId)
+    .gte('day', logsFrom)
+    .lte('day', today);
+  if (logs.error) throw new Error(logs.error.message);
+
+  return buildStats({
     today,
-    (settings.data ?? {}) as Record<string, unknown>,
-    (money.data ?? []) as MoneyRow[],
-    (tasks.data ?? []) as TaskRow[],
-    (logs.data ?? []) as { day: string; habit_id: string }[],
-  );
+    lang,
+    deadline,
+    settings: row,
+    money: (money.data ?? []) as MoneyRow[],
+    tasks: (tasks.data ?? []) as TaskRow[],
+    logs: (logs.data ?? []) as LogRow[],
+    periods: periodRows,
+    active,
+    goals: (goals.data ?? []) as GoalRow[],
+  });
 }
 
-function buildStats(
-  today: string,
-  settings: Record<string, unknown>,
-  money: MoneyRow[],
-  tasks: TaskRow[],
-  logs: { day: string; habit_id: string }[],
-) {
+function buildStats(a: {
+  today: string;
+  lang: Lang;
+  deadline: string;
+  settings: Record<string, unknown>;
+  money: MoneyRow[];
+  tasks: TaskRow[];
+  logs: LogRow[];
+  periods: PeriodRow[];
+  active: PeriodRow | null;
+  goals: GoalRow[];
+}) {
+  const { today, settings } = a;
   const round = (n: number) => Math.round(n);
-  const deadline = isDay(settings.deadline) ? settings.deadline : DEFAULT_DEADLINE;
-  const daysLeft = Math.max(1, between(today, deadline));
+  const goalNum = Number(settings.money_goal);
+  const target = Number.isFinite(goalNum) && goalNum > 0 ? goalNum : DEFAULT_GOAL;
+  const daysLeft = Math.max(1, between(today, a.deadline));
   const monthsLeft = daysLeft / MONTH_DAYS;
 
-  // savings: latest balance, and the balance about 4 weeks earlier
-  const entries = money.map((m) => ({ ...m, amount: Number(m.amount) || 0 })).filter((m) => m.day <= today);
+  // savings: first and latest balance, and the balance about 4 weeks before the latest
+  const entries = a.money.map((m) => ({ ...m, amount: Number(m.amount) || 0 })).filter((m) => m.day <= today);
   const nw = entries.filter((m) => m.kind === 'nw');
+  const first = nw[0];
   const latest = nw.at(-1);
-  const savingsNow = latest?.amount ?? STARTING_SAVINGS;
+  const savingsNow = latest?.amount ?? 0;
   const earlier = [...nw].reverse().find((m) => latest && between(m.day, latest.day) >= 21);
   const actualPerMonth =
     latest && earlier ? ((latest.amount - earlier.amount) / between(earlier.day, latest.day)) * MONTH_DAYS : null;
-  const neededPerMonth = Math.max(0, GOAL - savingsNow) / monthsLeft;
+  const neededPerMonth = Math.max(0, target - savingsNow) / monthsLeft;
   const pace =
     actualPerMonth === null
       ? 'not_enough_data'
@@ -285,50 +390,85 @@ function buildStats(
 
   // income
   const sum = (from: string, kind: 'biz' | 'job') =>
-    entries.filter((m) => m.kind === kind && m.day >= from).reduce((a, m) => a + m.amount, 0);
+    entries.filter((m) => m.kind === kind && m.day >= from).reduce((s, m) => s + m.amount, 0);
   const w = shift(today, -6);
   const m4 = shift(today, -27);
 
-  // to-dos: planned vs done for the last 7 days
-  const done = new Set(logs.map((l) => `${l.day}_${l.habit_id}`));
+  // to-dos: planned vs done for the last 7 days; a plan task only counts inside its period's dates
+  const periodById = new Map(a.periods.map((p) => [p.id, p]));
+  const done = new Set(a.logs.map((l) => `${l.day}_${l.habit_id}`));
   const days = Array.from({ length: 7 }, (_, i) => shift(today, i - 6));
-  const occurs = (t: TaskRow, d: string) => (t.day ? t.day === d : (t.days ?? []).includes(weekdayOf(d)));
-  const perTask = tasks
+  const occurs = (t: TaskRow, d: string) => {
+    const p = t.period_id ? periodById.get(t.period_id) : undefined;
+    if (p && periodStatus(p, d) !== 'active') return false;
+    return t.day ? t.day === d : (t.days ?? []).includes(weekdayOf(d));
+  };
+  const perTask = a.tasks
     .map((t) => {
       // don't count days before the task existed
-      const active = days.filter((d) => occurs(t, d) && d >= t.created_at.slice(0, 10));
+      const activeDays = days.filter((d) => occurs(t, d) && d >= t.created_at.slice(0, 10));
       return {
         title: t.title,
         category: t.category,
         repeats: t.day ? `once on ${t.day}` : (t.days ?? []).map((d) => ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d]).join(','),
-        planned: active.length,
-        done: active.filter((d) => done.has(`${d}_${t.id}`)).length,
+        planned: activeDays.length,
+        done: activeDays.filter((d) => done.has(`${d}_${t.id}`)).length,
       };
     })
     .filter((t) => t.planned > 0);
-  const planned = perTask.reduce((a, t) => a + t.planned, 0);
-  const completed = perTask.reduce((a, t) => a + t.done, 0);
+  const planned = perTask.reduce((s, t) => s + t.planned, 0);
+  const completed = perTask.reduce((s, t) => s + t.done, 0);
   const byCategory: Record<string, { planned: number; done: number }> = {};
   for (const t of perTask) {
     const c = (byCategory[t.category] ??= { planned: 0, done: 0 });
     c.planned += t.planned;
     c.done += t.done;
   }
-  const sorted = [...perTask].sort((a, b) => a.done / a.planned - b.done / b.planned);
+  const sorted = [...perTask].sort((x, y) => x.done / x.planned - y.done / y.planned);
+
+  // the active plan period, its goals and its business income
+  const active = a.active;
+  const moneyTarget = active && active.money_target !== null ? Number(active.money_target) : null;
+  const activePeriod = active
+    ? {
+        title: active.title,
+        start: active.start_date,
+        end: active.end_date,
+        days_left: Math.max(0, between(today, active.end_date)),
+        business_income_baht: round(periodMoney(entries, active)),
+        income_target_baht: moneyTarget !== null && Number.isFinite(moneyTarget) ? round(moneyTarget) : null,
+        goals: a.goals.map((g) => {
+          const p = goalProgress(
+            { id: g.id, adjust: Number(g.adjust) || 0, target: Number(g.target) || 1 },
+            active,
+            a.tasks,
+            a.logs,
+          );
+          return { title: g.title, count: p.count, target: Number(g.target) || 1, done: p.done };
+        }),
+      }
+    : null;
+
+  const playbook = typeof settings.playbook_id === 'string' ? playbookById(settings.playbook_id) : undefined;
+  const habits = Array.isArray(settings.bad_habits)
+    ? (settings.bad_habits as unknown[]).filter((h): h is keyof typeof HABIT_MEANING => typeof h === 'string' && h in HABIT_MEANING)
+    : [];
 
   return {
     today,
     goal: {
-      target_baht: GOAL,
-      deadline,
+      target_baht: round(target),
+      deadline: a.deadline,
       days_left: daysLeft,
       why: [...((settings.why_reasons as string[]) ?? []), (settings.why_note as string) ?? ''].filter(Boolean),
     },
     savings: {
       now_baht: round(savingsNow),
+      start_baht: first ? round(first.amount) : null,
+      start_day: first?.day ?? null,
       last_logged: latest?.day ?? null,
       days_since_logged: latest ? between(latest.day, today) : null,
-      progress_percent: Math.round((savingsNow / GOAL) * 1000) / 10,
+      progress_percent: Math.round((savingsNow / target) * 1000) / 10,
       needed_per_month_baht: round(neededPerMonth),
       actual_per_month_baht: actualPerMonth === null ? null : round(actualPerMonth),
       pace,
@@ -338,8 +478,11 @@ function buildStats(
       job_last_7_days: round(sum(w, 'job')),
       business_last_28_days: round(sum(m4, 'biz')),
       job_last_28_days: round(sum(m4, 'job')),
-      business_all_time: round(entries.filter((m) => m.kind === 'biz').reduce((a, m) => a + m.amount, 0)),
+      business_all_time: round(entries.filter((m) => m.kind === 'biz').reduce((s, m) => s + m.amount, 0)),
     },
+    active_period: activePeriod,
+    bad_habits: habits,
+    principles: playbook ? playbook.principles.map((p) => p[a.lang]) : [],
     todos_last_7_days: {
       planned,
       done: completed,
@@ -347,7 +490,7 @@ function buildStats(
       by_category: byCategory,
       most_skipped: sorted.slice(0, 5).filter((t) => t.done < t.planned),
       most_kept: [...sorted].reverse().slice(0, 5).filter((t) => t.done > 0),
-      all_tasks: tasks.slice(0, 40).map((t) => t.title),
+      all_tasks: a.tasks.slice(0, 40).map((t) => t.title),
     },
   };
 }

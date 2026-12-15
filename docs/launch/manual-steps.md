@@ -84,3 +84,23 @@ Device check (iOS and Android; a development build, Expo Go cannot show local no
 - Wake 08:00, bed 01:00: a 00:30 task reminder fires after midnight on the next calendar date.
 - A task that belongs to a goal shows "Goal: ..." in the editor (read-only).
 - Force-quit and reopen the app: pending reminders are still correct (rescheduled on start).
+
+## weekly-coach Edge Function (tiered limits)
+
+Deploy (from the repo root). Needs `0005_public.sql` (entitlements, periods) to be run first:
+
+```bash
+npx supabase functions deploy weekly-coach
+npx supabase secrets unset COACH_WEEKLY_LIMIT   # optional: no longer read
+```
+
+Limits (Asia/Bangkok calendar, counted from saved reviews in `coach_reviews.created_at`): Free 4 per month, Plus 10 per day (silent fair use). A failed AI call does not count.
+
+Checks, with a test user who finished setup:
+
+- Free user: the coach screen shows "N of 4 left this month". Ask for 4 reviews; the count goes 3, 2, 1, 0.
+- **A 5th review in the same month as Free shows the limit screen**: "You have used this month's free reviews", the date of the 1st of next month, and "Get Plus" (opens the Plus screen; a "coming soon" placeholder until Task 14).
+- To test the server directly: with 4 rows for the user in `coach_reviews` this Bangkok month, `curl -X POST <url>/functions/v1/weekly-coach -H "Authorization: Bearer <test user JWT>" -H "Content-Type: application/json" -d '{"lang":"en"}'` returns `429 {"error":"limit_reached","reason":"free_monthly","next_at":"<1st of next month 00:00 Bangkok as UTC>"}` and no new row.
+- Plus user (insert an `entitlements` row with `plus = true`, `expires_at` in the future): no count is shown; the 11th review in one Bangkok day returns `reason: "plus_daily"` and the screen says when reviews are back. Set `expires_at` in the past: the user is Free again.
+- The review talks about the user's own money goal and goal date, the active plan period and its goals, and (kindly) the bad habits they picked in setup. Check the saved `stats` JSON: it has `active_period`, `bad_habits`, `principles`, and no name or email.
+- Both languages: switch to Thai and check the count, limit card and button text.

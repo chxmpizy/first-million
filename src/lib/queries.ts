@@ -4,6 +4,7 @@ import type { Lang } from '@/lib/i18n';
 import { addDays, toDay } from '@/lib/date';
 import { supabase } from '@/lib/supabase';
 import type { Task, TaskInput } from '@/lib/tasks';
+import { coachAllowance, isPlus, PLUS_DAILY, type Allowance, type Entitlement } from '@shared/limits';
 import type { Habit, Skill } from '@shared/playbooks';
 import type { Block, HHMM } from '@shared/slots';
 
@@ -435,9 +436,6 @@ export function useDeleteTask() {
 
 /* ---------- AI weekly coach ---------- */
 
-/** Reviews per user per 7 days. The Edge Function enforces it (COACH_WEEKLY_LIMIT); keep the same number here. */
-export const COACH_WEEKLY_LIMIT = 3;
-
 export type CoachSuggestion = {
   title: string;
   note: string;
@@ -464,8 +462,12 @@ export type CoachReview = {
 };
 
 const coachKey = ['coach'] as const;
+const entitlementKey = ['entitlement'] as const;
 
-/** The latest reviews (newest first), used to show the last one and count this week's */
+/**
+ * The latest reviews (newest first), used to show the last one and count the allowance.
+ * PLUS_DAILY (10) newest reviews are enough to count both Free (4 / month) and Plus (10 / day).
+ */
 export function useCoachReviews() {
   return useQuery({
     queryKey: coachKey,
@@ -474,7 +476,7 @@ export function useCoachReviews() {
         .from('coach_reviews')
         .select('id, lang, created_at, review, stats')
         .order('created_at', { ascending: false })
-        .limit(COACH_WEEKLY_LIMIT);
+        .limit(PLUS_DAILY);
       if (res.error && /coach_reviews|schema cache|does not exist/i.test(res.error.message)) {
         throw new Error('Run supabase/migrations/0004_coach.sql in the Supabase SQL Editor first.');
       }
@@ -483,11 +485,48 @@ export function useCoachReviews() {
   });
 }
 
+/** The user's Plus entitlement row (written only by the RevenueCat webhook); null = never subscribed */
+export function useEntitlement() {
+  return useQuery({
+    queryKey: entitlementKey,
+    queryFn: async (): Promise<Entitlement | null> =>
+      unwrap(await supabase.from('entitlements').select('plus, expires_at').maybeSingle()) as Entitlement | null,
+  });
+}
+
+/**
+ * Coach reviews left, computed like the server does (coachAllowance in @shared/limits).
+ * Only a hint for the UI: the weekly-coach function has the final say.
+ */
+export function useCoachAllowance(): {
+  allowance: Allowance | null;
+  plus: boolean;
+  isLoading: boolean;
+  error: Error | null;
+} {
+  const reviews = useCoachReviews();
+  const ent = useEntitlement();
+  if (reviews.isLoading || ent.isLoading || !reviews.data) {
+    return { allowance: null, plus: false, isLoading: reviews.isLoading || ent.isLoading, error: reviews.error ?? ent.error };
+  }
+  const now = new Date();
+  const plus = isPlus(ent.data ?? null, now);
+  return {
+    allowance: coachAllowance({ plus, createdAt: reviews.data.map((r) => r.created_at), now }),
+    plus,
+    isLoading: false,
+    error: ent.error,
+  };
+}
+
+export type CoachLimitReason = 'free_monthly' | 'plus_daily';
+
 export class CoachError extends Error {
   constructor(
     public code: string,
     message: string,
     public nextAt?: string,
+    public reason?: CoachLimitReason,
   ) {
     super(message);
   }
@@ -500,16 +539,24 @@ export function useRequestCoachReview() {
     mutationFn: async (lang: Lang) => {
       const { data, error } = await supabase.functions.invoke('weekly-coach', { body: { lang, today: toDay() } });
       if (error) {
-        // the function answers errors as JSON: { error, message?, next_at? }
-        let body: { error?: string; message?: string; next_at?: string } = {};
+        // the function answers errors as JSON: { error, message?, reason?, next_at? }
+        let body: { error?: string; message?: string; next_at?: string; reason?: string } = {};
         const ctx = (error as { context?: unknown }).context;
         if (ctx instanceof Response) body = await ctx.json().catch(() => ({}));
-        throw new CoachError(body.error ?? 'network', body.message ?? error.message, body.next_at);
+        const reason = body.reason === 'free_monthly' || body.reason === 'plus_daily' ? body.reason : undefined;
+        throw new CoachError(body.error ?? 'network', body.message ?? error.message, body.next_at, reason);
       }
-      return data as CoachReview & { remaining: number };
+      return data as CoachReview & { remaining: number | null };
     },
     onSuccess: (review) => {
-      qc.setQueryData<CoachReview[]>(coachKey, (old = []) => [review, ...old].slice(0, COACH_WEEKLY_LIMIT));
+      qc.setQueryData<CoachReview[]>(coachKey, (old = []) => [review, ...old].slice(0, PLUS_DAILY));
+    },
+    onError: (e) => {
+      // the server's count or the entitlement may differ from ours: refresh both
+      if (e instanceof CoachError && e.code === 'limit_reached') {
+        qc.invalidateQueries({ queryKey: coachKey });
+        qc.invalidateQueries({ queryKey: entitlementKey });
+      }
     },
   });
 }

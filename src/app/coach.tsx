@@ -6,52 +6,68 @@
  *   2. CoachIntroCard     before the first review only
  *   3. ReviewView         the latest review:
  *        ReviewSummaryCard → WinsCard → FocusCard → SuggestionCard × N
- *   4. AskCoachButton     ask for a new review (3 per 7 days)
+ *   4. AskCoachButton     ask for a new review (Free: "N of 4 left this month"), or
+ *      CoachLimitCard     out of reviews: reset date + "Get Plus" (Free) / back tomorrow (Plus fair use)
  *   5. Disclaimer
  */
 import { router } from 'expo-router';
+import { useState } from 'react';
 import { Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { AskCoachButton, CoachIntroCard, ReviewView } from '@/components/coach';
+import { AskCoachButton, CoachIntroCard, CoachLimitCard, ReviewView } from '@/components/coach';
 import { AppText, IconButton, QueryState } from '@/components/ui';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useI18n } from '@/lib/i18n';
 import { notify } from '@/lib/notify';
-import { COACH_WEEKLY_LIMIT, CoachError, useCoachReviews, useRequestCoachReview } from '@/lib/queries';
-
-const WEEK_MS = 7 * 86_400_000;
+import {
+  CoachError,
+  useCoachAllowance,
+  useCoachReviews,
+  useRequestCoachReview,
+  type CoachLimitReason,
+} from '@/lib/queries';
 
 export default function CoachScreen() {
   const c = useTheme();
-  const { t, lang, long } = useI18n();
+  const { t, lang } = useI18n();
   const insets = useSafeAreaInsets();
   const reviews = useCoachReviews();
   const request = useRequestCoachReview();
+  const { allowance } = useCoachAllowance();
+  // the server's 429 wins over our own count until the reset time passes
+  const [serverLimit, setServerLimit] = useState<{ reason: CoachLimitReason; nextAt: string } | null>(null);
 
-  const list = reviews.data ?? [];
-  const latest = list[0];
-  // reviews used in the last 7 days (the server has the final say)
-  const used = list.filter((r) => Date.now() - Date.parse(r.created_at) < WEEK_MS);
-  const left = Math.max(0, COACH_WEEKLY_LIMIT - used.length);
-  const nextAt = used.length ? new Date(Date.parse(used[used.length - 1].created_at) + WEEK_MS) : null;
-  const ready = !reviews.isLoading && !reviews.error;
+  const latest = reviews.data?.[0];
+  const ready = !reviews.isLoading && !reviews.error && allowance !== null;
+  const limit =
+    allowance && !allowance.allowed
+      ? { reason: allowance.reason, nextAt: allowance.nextAt }
+      : serverLimit && Date.parse(serverLimit.nextAt) > Date.now()
+        ? serverLimit
+        : null;
 
   function ask() {
     request.mutate(lang, {
       onError: (e) => {
         const err = e instanceof CoachError ? e : new CoachError('network', e.message);
+        if (err.code === 'limit_reached' && err.reason && err.nextAt) {
+          setServerLimit({ reason: err.reason, nextAt: err.nextAt });
+          return;
+        }
         const msg =
           err.code === 'limit_reached'
-            ? t('coach_err_limit', { date: err.nextAt ? long(new Date(err.nextAt)) : '' })
-            : err.code === 'server_not_configured' || err.code === 'db_error'
-              ? t('coach_err_setup', { e: err.message })
-              : err.code === 'busy'
-                ? t('coach_err_busy')
-                : err.code === 'refused'
-                  ? t('coach_err_refused')
-                  : t('coach_err', { e: err.message });
+            ? t('coach_err_limit')
+            : err.code === 'profile_incomplete'
+              ? t('coach_err_profile')
+              : err.code === 'server_not_configured' || err.code === 'db_error'
+                ? t('coach_err_setup', { e: err.message })
+                : err.code === 'busy'
+                  ? t('coach_err_busy')
+                  : err.code === 'refused'
+                    ? t('coach_err_refused')
+                    : t('coach_err', { e: err.message });
         notify(t('coach'), msg);
       },
     });
@@ -79,8 +95,9 @@ export default function CoachScreen() {
 
           {latest ? <ReviewView review={latest} /> : null}
 
-          {ready ? (
-            <AskCoachButton hasReview={!!latest} pending={request.isPending} left={left} nextAt={nextAt} onPress={ask} />
+          {ready && limit ? <CoachLimitCard reason={limit.reason} nextAt={limit.nextAt} /> : null}
+          {ready && !limit && allowance?.allowed ? (
+            <AskCoachButton hasReview={!!latest} pending={request.isPending} left={allowance.left} onPress={ask} />
           ) : null}
 
           <AppText variant="caption" style={{ marginTop: Spacing.xl, textAlign: 'center' }}>

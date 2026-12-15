@@ -79,6 +79,7 @@ function RootNavigator({ client }: { client: QueryClient }) {
           <Stack.Screen name="plan-ready" options={{ animation: 'fade', gestureEnabled: false }} />
           <Stack.Screen name="task" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
           <Stack.Screen name="coach" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
+          <Stack.Screen name="paywall" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
         </Stack.Protected>
         <Stack.Protected guard={!!session}>
           <Stack.Screen name="onboarding" options={{ animation: 'fade', gestureEnabled: false }} />
