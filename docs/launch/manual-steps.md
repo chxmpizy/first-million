@@ -25,6 +25,8 @@ npx supabase functions deploy generate-plan
 npx supabase secrets set ANTHROPIC_API_KEY=<your key>   # skip if already set for weekly-coach
 ```
 
+Redeploy `generate-plan` with this build: it now accepts `playbook: true` ("Use the standard plan" saves the playbook plan without the AI); the old function ignores the field and runs the AI again.
+
 Checks (local: `npx supabase functions serve generate-plan --env-file supabase/.env.local`, URL `http://localhost:54321/functions/v1/generate-plan`; deployed: `https://<project>.supabase.co/functions/v1/generate-plan`). Use a test user who finished onboarding (goal date set):
 
 ```bash

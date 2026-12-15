@@ -70,13 +70,21 @@ export const planModeFrom = (v: unknown): 'first' | 'retune' => (v === 'retune' 
 
 export { PlanError, type PlanErrorCode } from '@/lib/function-errors';
 
-/** Ask the generate-plan Edge Function for a plan. It can take up to ~2 minutes; there is no client timeout. */
+/**
+ * Ask the generate-plan Edge Function for a plan. It can take up to ~2 minutes; there is no client timeout.
+ * `playbook: true` skips the AI and saves the standard playbook plan (same limits and consent checks).
+ */
 export function useGeneratePlan() {
   const qc = useQueryClient();
   const { lang } = useI18n();
-  return useMutation<{ periods: number; source: 'ai' | 'playbook' }, PlanError, { mode: 'first' | 'retune' }>({
-    mutationFn: async ({ mode }) => {
-      const { data, error } = await supabase.functions.invoke('generate-plan', { body: { mode, lang } });
+  return useMutation<
+    { periods: number; source: 'ai' | 'playbook' },
+    PlanError,
+    { mode: 'first' | 'retune'; playbook?: boolean }
+  >({
+    mutationFn: async ({ mode, playbook }) => {
+      const body = playbook ? { mode, lang, playbook: true } : { mode, lang };
+      const { data, error } = await supabase.functions.invoke('generate-plan', { body });
       if (error) throw planErrorFrom(await errorBody(error), error.message);
       return data as { periods: number; source: 'ai' | 'playbook' };
     },

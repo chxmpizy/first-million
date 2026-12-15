@@ -3,7 +3,8 @@
  * shows the first period, its goals, today's first tasks and the playbook's first principles.
  * A Free user replaying setup (`from: 'replay'`) gets `plus_required`: skip quietly, keep the current plan.
  * Anywhere else `plus_required` shows a message: from Settings' re-tune it means Plus hasn't reached
- * the server yet (the entitlement query is refreshed).
+ * the server yet (the entitlement query is refreshed). "Use the standard plan" asks for the playbook
+ * plan directly (`playbook: true`), without the AI.
  * A Plus user who used today's plan builds gets `limit_reached`: say when they come back.
  */
 import { router, useLocalSearchParams } from 'expo-router';
@@ -42,9 +43,9 @@ export default function PlanReadyScreen() {
   const tasks = useTasks();
   const periodMap = usePeriodMap();
 
-  const run = (mode: 'first' | 'retune') =>
+  const run = (mode: 'first' | 'retune', playbook = false) =>
     generate.mutate(
-      { mode },
+      { mode, playbook },
       {
         onError: (e) => {
           if (!(e instanceof PlanError) || e.code !== 'plus_required') return;
@@ -149,7 +150,7 @@ export default function PlanReadyScreen() {
         </AppText>
         <View style={styles.actions}>
           {!profile ? <PillButton label={t('pr_retry')} onPress={() => run(initialMode)} /> : null}
-          {!profile ? <PillButton tone="plain" label={t('pr_standard')} onPress={() => run('first')} /> : null}
+          {!profile ? <PillButton tone="plain" label={t('pr_standard')} onPress={() => run(initialMode, true)} /> : null}
           {profile ? (
             <PillButton
               label={t('pr_setup')}

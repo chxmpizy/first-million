@@ -1,9 +1,10 @@
 // First Million: personal plan generator
 //
-// POST { mode: 'first' | 'retune', lang: 'en' | 'th' } with the user's JWT.
+// POST { mode: 'first' | 'retune', lang: 'en' | 'th', playbook?: true } with the user's JWT.
 // Builds the user's plan (periods -> goals -> tasks in 30-minute slots) from their profile and a
 // playbook. Claude drafts it; validatePlan checks it; one retry with the errors; otherwise the
-// playbook fallback. save_plan() writes it in one transaction.
+// playbook fallback. `playbook: true` ("Use the standard plan") skips the AI and saves the playbook
+// plan directly; the limit and consent checks still apply. save_plan() writes it in one transaction.
 //
 // Responses: 200 { periods, source } · 400 { error: 'profile_incomplete' } · 401 { error: 'unauthorized' }
 //            403 { error: 'plus_required' } (Free, plan already made)
@@ -196,13 +197,14 @@ Deno.serve(async (req) => {
   const userId = auth.user.id;
 
   // input
-  let body: { mode?: unknown; lang?: unknown } = {};
+  let body: { mode?: unknown; lang?: unknown; playbook?: unknown } = {};
   try {
     body = await req.json();
   } catch {
     /* empty body is fine */
   }
   const lang: Lang = body.lang === 'th' ? 'th' : 'en';
+  const playbookOnly = body.playbook === true;
   const now = new Date();
   const today = bangkokToday(now);
 
@@ -259,10 +261,11 @@ Deno.serve(async (req) => {
     if (upd.error) console.error('generate-plan: storing playbook failed', upd.error.message);
   }
 
-  // plan: AI first, playbook fallback on any failure
+  // plan: AI first, playbook fallback on any failure; the playbook only when asked for it
   const apiKey = Deno.env.get('ANTHROPIC_API_KEY');
   const fallback = () => fallbackPlan(profile, playbook, today);
-  let plan: DraftPlan = (apiKey ? await aiPlan(apiKey, playbook, profile, today, startMs) : null) ?? fallback();
+  let plan: DraftPlan =
+    (apiKey && !playbookOnly ? await aiPlan(apiKey, playbook, profile, today, startMs) : null) ?? fallback();
 
   // save_plan re-checks the limit under a per-user lock and raises 'plan_limit_reached: <reason>'
   const save = () => db.rpc('save_plan', { p_user: userId, p_from: today, p_plan: plan, p_plus: plus });
