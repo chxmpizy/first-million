@@ -142,6 +142,12 @@ function secretKey(): string | undefined {
 
 /* ---------- handler ---------- */
 
+/** Log a database error on the server; the app gets only a fixed message (no raw DB text) */
+function dbError(step: string, e: { message: string; code?: string }): Response {
+  console.error(`weekly-coach: ${step} failed`, e.code ?? '', e.message);
+  return json({ error: 'db_error', message: 'Database error.' }, 500);
+}
+
 Deno.serve(async (req) => {
   const startMs = Date.now();
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
@@ -183,8 +189,8 @@ Deno.serve(async (req) => {
       .gte('created_at', bangkokMonthStart(now).toISOString()),
     db.from('entitlements').select('plus, expires_at').eq('user_id', userId).maybeSingle(),
   ]);
-  if (recent.error) return json({ error: 'db_error', message: recent.error.message }, 500);
-  if (ent.error) return json({ error: 'db_error', message: ent.error.message }, 500);
+  if (recent.error) return dbError('load reviews', recent.error);
+  if (ent.error) return dbError('load entitlement', ent.error);
   const plus = isPlus((ent.data ?? null) as { plus: boolean; expires_at: string | null } | null, now);
   const createdAt = ((recent.data ?? []) as { created_at: string }[]).map((r) => r.created_at);
   const allowance = coachAllowance({ plus, createdAt, now });
@@ -197,7 +203,7 @@ Deno.serve(async (req) => {
   try {
     loaded = await loadStats(db, userId, today, lang);
   } catch (e) {
-    return json({ error: 'db_error', message: (e as Error).message }, 500);
+    return dbError('load stats', e as Error);
   }
   if (!loaded) return json({ error: 'profile_incomplete' }, 400);
   const { stats, plan, ctx } = loaded;
@@ -234,8 +240,9 @@ Deno.serve(async (req) => {
     if (e instanceof Anthropic.AuthenticationError) {
       return json({ error: 'server_not_configured', message: 'ANTHROPIC_API_KEY is invalid.' }, 500);
     }
-    if (e instanceof Anthropic.APIError) return json({ error: 'coach_failed', message: e.message }, 502);
-    return json({ error: 'coach_failed', message: (e as Error).message }, 502);
+    // details stay in the server log; the app gets a fixed message
+    console.error('weekly-coach: AI call failed', e instanceof Anthropic.APIError ? e.status : '', (e as Error).message);
+    return json({ error: 'coach_failed', message: 'The coach could not answer.' }, 502);
   }
 
   // only a saved review counts toward the limit
@@ -244,7 +251,7 @@ Deno.serve(async (req) => {
     .insert({ user_id: userId, lang, stats, review, model: MODEL })
     .select('id, lang, stats, review, created_at')
     .single();
-  if (saved.error) return json({ error: 'db_error', message: saved.error.message }, 500);
+  if (saved.error) return dbError('save review', saved.error);
 
   return json({ ...saved.data, remaining: allowance.left === null ? null : Math.max(0, allowance.left - 1) });
 });
