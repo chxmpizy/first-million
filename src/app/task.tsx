@@ -14,15 +14,17 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Alert, Platform, View } from 'react-native';
 
-import { CategoryTimeCard, DetailsCard, MissingTaskCard, RepeatCard, TaskShell, type RepeatMode } from '@/components/task';
+import { CategoryTimeCard, DetailsCard, MissingTaskCard, RemindCard, RepeatCard, TaskShell, type RepeatMode } from '@/components/task';
 import { Button } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
-import type { Category } from '@/data/default-tasks';
 import { isValidDay, parseDay, toDay } from '@/lib/date';
 import { useI18n } from '@/lib/i18n';
 import { notify } from '@/lib/notify';
+import { useGoals } from '@/lib/plan-queries';
 import { useDeleteTask, useSaveTask, useTasks } from '@/lib/queries';
-import { TIME_RE, type Task } from '@/lib/tasks';
+import { ensureNotificationPermission } from '@/lib/reminders';
+import { TIME_RE, snapHalfHour, toMinutes, type Category, type Task } from '@/lib/tasks';
+import { fromMin } from '@shared/slots';
 
 export default function TaskScreen() {
   const { id, day } = useLocalSearchParams<{ id?: string; day?: string }>();
@@ -40,6 +42,7 @@ function TaskForm({ existing, defaultDay }: { existing?: Task; defaultDay: strin
   const { t } = useI18n();
   const save = useSaveTask();
   const del = useDeleteTask();
+  const goals = useGoals();
 
   const [title, setTitle] = useState(existing?.title ?? '');
   const [note, setNote] = useState(existing?.note ?? '');
@@ -49,6 +52,7 @@ function TaskForm({ existing, defaultDay }: { existing?: Task; defaultDay: strin
   const [mode, setMode] = useState<RepeatMode>(existing?.day ? 'once' : existing ? 'weekly' : 'once');
   const [days, setDays] = useState<number[]>(existing?.days.length ? existing.days : [parseDay(defaultDay).getDay()]);
   const [date, setDate] = useState(existing?.day ?? defaultDay);
+  const [remind, setRemind] = useState(existing?.remind ?? false);
   const [tried, setTried] = useState(false);
 
   const errors = {
@@ -72,13 +76,18 @@ function TaskForm({ existing, defaultDay }: { existing?: Task; defaultDay: strin
   function submit() {
     setTried(true);
     if (!valid) return;
+    // times sit on :00 / :30
+    const s = start ? snapHalfHour(start) : null;
+    let e = end ? snapHalfHour(end) : null;
+    if (s && e && e <= s) e = toMinutes(s) + 30 <= 23 * 60 + 59 ? fromMin(toMinutes(s) + 30) : '23:59';
     save.mutate(
       {
         id: existing?.id,
         title: title.trim(),
         note: note.trim(),
-        start_time: start || null,
-        end_time: end || null,
+        start_time: s,
+        end_time: e,
+        remind: !!s && remind,
         category,
         days: mode === 'weekly' ? days : [],
         day: mode === 'once' ? date : null,
@@ -125,6 +134,16 @@ function TaskForm({ existing, defaultDay }: { existing?: Task; defaultDay: strin
         onCategory={setCategory}
         onStart={setStart}
         onEnd={setEnd}
+      />
+
+      <RemindCard
+        remind={remind}
+        hasTime={!!start && TIME_RE.test(start)}
+        goalTitle={existing?.period_goal_id ? (goals.data?.find((g) => g.id === existing.period_goal_id)?.title ?? null) : null}
+        onRemind={(on) => {
+          setRemind(on);
+          if (on) ensureNotificationPermission();
+        }}
       />
 
       <RepeatCard

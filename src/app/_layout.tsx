@@ -11,10 +11,14 @@ import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
 
+import { ReviewReminderSync } from '@/components/review-reminder-sync';
+import { TaskReminderSync } from '@/components/task-reminder-sync';
 import { Colors } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { AuthProvider, useAuth } from '@/lib/auth';
 import { I18nProvider } from '@/lib/i18n';
+import { clearLocalUserData } from '@/lib/local-data';
+import { configurePurchases, logOutPurchases } from '@/lib/purchases';
 import { useSettings } from '@/lib/queries';
 
 SplashScreen.preventAutoHideAsync();
@@ -57,10 +61,22 @@ function RootNavigator({ client }: { client: QueryClient }) {
     if (ready) SplashScreen.hideAsync().catch(() => {});
   }, [ready]);
 
-  // ล้าง cache เมื่อออกจากระบบ
+  // RevenueCat knows the user by their Supabase id (no-op without RC keys, in Expo Go and on web)
+  const userId = session?.user.id;
+  useEffect(() => {
+    if (userId) configurePurchases(userId);
+  }, [userId]);
+
+  // ล้าง cache เมื่อออกจากระบบ. Every way a session ends (sign-out, account deletion, a revoked
+  // refresh token) also forgets per-user phone data: notifications, setup prefill, RevenueCat user.
+  // Wait for authReady: the session is null for a moment at launch before it is read from storage.
   useEffect(() => {
     if (!session) client.clear();
-  }, [session, client]);
+    if (authReady && !session) {
+      logOutPurchases();
+      clearLocalUserData();
+    }
+  }, [session, authReady, client]);
 
   if (!ready) return null;
 
@@ -71,11 +87,20 @@ function RootNavigator({ client }: { client: QueryClient }) {
         colors: { ...base.colors, background: c.background, card: c.surface, text: c.text, primary: c.primary, border: c.border },
       }}>
       <StatusBar style="auto" />
+      {session && !needsSetup ? (
+        <>
+          <TaskReminderSync />
+          <ReviewReminderSync />
+        </>
+      ) : null}
       <Stack screenOptions={{ headerShown: false, animation: 'fade' }}>
         <Stack.Protected guard={!!session && !needsSetup}>
           <Stack.Screen name="(tabs)" />
+          <Stack.Screen name="plan-ready" options={{ animation: 'fade', gestureEnabled: false }} />
           <Stack.Screen name="task" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
           <Stack.Screen name="coach" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
+          <Stack.Screen name="paywall" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
+          <Stack.Screen name="profile" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
         </Stack.Protected>
         <Stack.Protected guard={!!session}>
           <Stack.Screen name="onboarding" options={{ animation: 'fade', gestureEnabled: false }} />

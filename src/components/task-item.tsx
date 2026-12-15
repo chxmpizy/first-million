@@ -4,10 +4,9 @@ import Animated, { FadeIn, FadeOut, LinearTransition } from 'react-native-reanim
 
 import { AppText, CheckCircle, Chip, Icon, PressableScale, type IconName } from '@/components/ui';
 import { CategoryColors, Radius, Spacing } from '@/constants/theme';
-import type { Category } from '@/data/default-tasks';
 import { useTheme } from '@/hooks/use-theme';
 import { formatMinutes, useI18n, type TKey } from '@/lib/i18n';
-import { durationMin, stepsOf, type Task } from '@/lib/tasks';
+import { durationMin, stepsOf, type Category, type Task } from '@/lib/tasks';
 
 export const CATEGORY_ICON: Record<Category, IconName> = {
   deep: 'sparkles',

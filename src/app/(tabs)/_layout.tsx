@@ -10,10 +10,9 @@ import { useI18n, type TKey } from '@/lib/i18n';
 
 const TABS: { name: string; label: TKey; icon: IconName }[] = [
   { name: 'index', label: 'tab_today', icon: 'home' },
-  { name: 'weeks', label: 'tab_weeks', icon: 'weeks' },
-  { name: 'goals', label: 'tab_goals', icon: 'goals' },
-  { name: 'money', label: 'tab_money', icon: 'money' },
   { name: 'plan', label: 'tab_plan', icon: 'plan' },
+  { name: 'money', label: 'tab_money', icon: 'money' },
+  { name: 'settings', label: 'tab_settings', icon: 'settings' },
 ];
 
 /** แถบเมนูลอยทรงเม็ดยา: แท็บที่เลือกเป็นปุ่มดำมีชื่อ แท็บอื่นเป็นวงกลม */

@@ -3,23 +3,25 @@ import { View } from 'react-native';
 import { AppText, Button } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { useI18n } from '@/lib/i18n';
-import { COACH_WEEKLY_LIMIT } from '@/lib/queries';
+import { FREE_MONTHLY } from '@shared/limits';
 
-/** "Get / New review" button with how many reviews are left this week */
+/**
+ * "Get / New review" button. Free users see how many reviews are left this month;
+ * Plus has no visible count (its daily cap is silent fair use).
+ */
 export function AskCoachButton({
   hasReview,
   pending,
   left,
-  nextAt,
   onPress,
 }: {
   hasReview: boolean;
   pending: boolean;
-  left: number;
-  nextAt: Date | null;
+  /** reviews left this month for Free, null for Plus */
+  left: number | null;
   onPress: () => void;
 }) {
-  const { t, long } = useI18n();
+  const { t } = useI18n();
   return (
     <View style={{ marginTop: Spacing.md, gap: Spacing.sm }}>
       <Button
@@ -27,14 +29,13 @@ export function AskCoachButton({
         icon="sparkles"
         kind={hasReview ? 'secondary' : 'primary'}
         loading={pending}
-        disabled={left === 0}
         onPress={onPress}
       />
-      <AppText variant="caption" style={{ textAlign: 'center' }}>
-        {left === 0 && nextAt
-          ? t('coach_none_left', { date: long(nextAt) })
-          : t('coach_left', { n: left, t: COACH_WEEKLY_LIMIT })}
-      </AppText>
+      {left !== null ? (
+        <AppText variant="caption" style={{ textAlign: 'center' }}>
+          {t('coach_left_month', { n: left, t: FREE_MONTHLY })}
+        </AppText>
+      ) : null}
     </View>
   );
 }
