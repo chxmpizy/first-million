@@ -17,6 +17,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Alert, Platform } from 'react-native';
 
 import {
+  AutoReview,
   CoachCard,
   HistoryCard,
   MinimumDayCard,
@@ -141,6 +142,7 @@ export default function TodayScreen() {
 
       <HistoryCard bars={bars} rate={rate} streak={streak} selected={selected} from={parseDay(history[0])} to={now} />
 
+      <AutoReview />
       <CoachCard index={4} />
 
       <SectionTitle

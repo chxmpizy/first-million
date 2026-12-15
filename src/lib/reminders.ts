@@ -3,6 +3,7 @@ import './storage-polyfill';
 import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
 
+import { REVIEW_HOUR } from '@/lib/auto-review';
 import { reminderDates } from '@/lib/reminder-dates';
 import type { Period, Task } from '@/lib/tasks';
 import type { HHMM } from '@shared/slots';
@@ -81,11 +82,12 @@ export async function applyReminders(
   }
   if (Platform.OS === 'web') return 'unsupported';
 
-  // cancel the daily reminders only; per-task reminders (data.kind = 'task') are managed by applyTaskReminders
+  // cancel the daily reminders only; per-task ('task') and weekly review ('review') notifications
+  // are managed by applyTaskReminders / scheduleReviewNotification
   const pending = await Notifications.getAllScheduledNotificationsAsync();
   await Promise.all(
     pending
-      .filter((n) => n.content.data?.kind !== 'task')
+      .filter((n) => n.content.data?.kind !== 'task' && n.content.data?.kind !== 'review')
       .map((n) => Notifications.cancelScheduledNotificationAsync(n.identifier)),
   );
   const active = SLOTS.filter((s) => r[s].on);
@@ -154,6 +156,45 @@ export function applyTaskReminders(a: {
       }
     } catch {
       /* reminders are best effort */
+    }
+  };
+  taskRemindersRun = taskRemindersRun.then(run, run);
+  return taskRemindersRun as Promise<void>;
+}
+
+/**
+ * Replace the weekly review notification (data.kind = 'review'): every week at 19:00 on the review day.
+ * reviewDay is 0 = Sunday; expo-notifications' WEEKLY weekday is 1 = Sunday, so add 1.
+ * Never asks for permission; if it is not granted nothing is scheduled. The text must stay generic
+ * (no money figures or personal data). Serialized with the other notification work.
+ */
+export function scheduleReviewNotification(
+  reviewDay: number,
+  text: { title: string; body: string },
+): Promise<void> {
+  const run = async () => {
+    if (Platform.OS === 'web') return;
+    try {
+      const pending = await Notifications.getAllScheduledNotificationsAsync();
+      await Promise.all(
+        pending
+          .filter((n) => n.content.data?.kind === 'review')
+          .map((n) => Notifications.cancelScheduledNotificationAsync(n.identifier)),
+      );
+      if (!(await Notifications.getPermissionsAsync()).granted) return;
+      await ensureChannel();
+      await Notifications.scheduleNotificationAsync({
+        content: { title: text.title, body: text.body, data: { kind: 'review' } },
+        trigger: {
+          type: Notifications.SchedulableTriggerInputTypes.WEEKLY,
+          weekday: reviewDay + 1,
+          hour: REVIEW_HOUR,
+          minute: 0,
+          channelId: CHANNEL,
+        },
+      });
+    } catch {
+      /* best effort */
     }
   };
   taskRemindersRun = taskRemindersRun.then(run, run);

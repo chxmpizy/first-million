@@ -8,3 +8,4 @@ export { CategoryFilter, type CategoryFilterValue } from './category-filter';
 export { TaskSections } from './task-sections';
 export { MinimumDayCard } from './minimum-day-card';
 export { SlotList } from './slot-list';
+export { AutoReview } from './auto-review';

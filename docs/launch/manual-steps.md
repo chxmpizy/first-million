@@ -238,3 +238,13 @@ The Privacy Policy and Terms of Use are `docs/legal/privacy.html` and `docs/lega
 5. **Check in the app:** the Privacy / Terms links open from the consent step, the paywall and Settings.
 6. **Lawyer review:** have a Thai lawyer or PDPA service review both pages and `docs/legal/store-privacy.md` (lawful bases, cross-border transfer, minimum age 13+ vs 18+, liability clause). Then remove the "Draft" banners and update the "Last updated" date. If the review changes what users agree to, bump `CONSENT_VERSION` in `src/lib/consent.ts`.
 7. **Store forms:** fill in App Store Connect → App Privacy and Play Console → Data safety exactly as in `docs/legal/store-privacy.md`, and set the Privacy Policy URL (and Terms URL in App Store Connect) on both listings.
+
+## Auto weekly review check (Task 17)
+
+On a real phone (notifications do not work in Expo Go on every OS; use a development build):
+
+1. Settings → review day: pick today's weekday. Allow notifications when asked (via the daily reminders switch in Settings if needed). A notification "Your weekly review is ready" arrives every week at 19:00 on that day; it carries no figures or personal data. Tapping it (also from a closed app) opens the Coach screen.
+2. After 19:00 on the review day (or any later day that week) with no review since, open Today. A review is requested in the background and a "Your weekly review is ready" banner appears; tapping it opens Coach. It happens at most once per app launch. Opening Today before 19:00 on the review day, or after a review already exists since the last review day at 19:00, does nothing.
+3. Free user with all 4 reviews of the month used: nothing happens, no error shown. Offline: nothing happens, no error shown.
+4. Changing the review day replaces the old notification (no two review notifications). Sign out: all notifications are cancelled; sign in again: the review notification returns once Settings load.
+5. The daily reminders switch and task reminders keep working next to it (all three kinds fire).
