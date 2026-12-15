@@ -1,4 +1,4 @@
-import { authMatches, entitlementFromEvent, isUuid, mergeEntitlement, type EntitlementRow } from '../revenuecat';
+import { authMatches, entitlementFromEvent, isUuid, mergeEntitlement, transferIds, type EntitlementRow } from '../revenuecat';
 
 const USER = '3f1c2b4a-9d8e-4f7a-8b6c-1a2b3c4d5e6f';
 const EXP = Date.parse('2027-01-15T00:00:00Z');
@@ -140,4 +140,21 @@ test('authMatches compares the bearer secret', () => {
   expect(authMatches('s3cret', 's3cret')).toBe(false);
   expect(authMatches(null, 's3cret')).toBe(false);
   expect(authMatches('Bearer ', '')).toBe(false);
+});
+
+describe('transferIds', () => {
+  it('returns lower-cased valid UUIDs from transferred_from / transferred_to, skipping anonymous ids', () => {
+    expect(
+      transferIds({
+        type: 'TRANSFER',
+        app_user_id: '',
+        transferred_from: ['3F1C2B4A-9D8E-4F7A-8B6C-1A2B3C4D5E6F', '$RCAnonymousID:abc'],
+        transferred_to: ['11111111-1111-1111-1111-111111111111', 7 as unknown as string],
+      }),
+    ).toEqual({ from: ['3f1c2b4a-9d8e-4f7a-8b6c-1a2b3c4d5e6f'], to: ['11111111-1111-1111-1111-111111111111'] });
+  });
+  it('is null for other events and copes with missing arrays', () => {
+    expect(transferIds({ type: 'RENEWAL', app_user_id: 'x' })).toBeNull();
+    expect(transferIds({ type: 'TRANSFER', app_user_id: '' })).toEqual({ from: [], to: [] });
+  });
 });

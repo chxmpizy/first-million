@@ -5,6 +5,10 @@
 // and upsert it with the service role. The server's coach and plan limits read that row, so this
 // function is what grants Plus on the server.
 //
+// TRANSFER (a restore moved the store purchases to another app user id): Plus is turned off for every
+// `transferred_from` user, and each `transferred_to` user's current state is read from the RevenueCat
+// REST API (GET /v1/subscribers/{id}, needs REVENUECAT_SECRET_KEY; skipped with a log line without it).
+//
 // Auth: RevenueCat sends the Authorization header value set in its dashboard verbatim. Set it to
 // `Bearer <REVENUECAT_WEBHOOK_SECRET>`. Deploy with --no-verify-jwt (RevenueCat has no Supabase JWT).
 //
@@ -14,12 +18,14 @@
 //
 // Secrets (set with `supabase secrets set`):
 //   REVENUECAT_WEBHOOK_SECRET   required: the shared secret in the Authorization header
+//   REVENUECAT_SECRET_KEY       for TRANSFER events (also used by delete-account)
 // SUPABASE_URL and the secret key (SUPABASE_SECRET_KEYS, or the legacy SUPABASE_SERVICE_ROLE_KEY)
 // are provided by Supabase automatically.
 
 import { createClient } from '@supabase/supabase-js';
 
-import { authMatches, entitlementFromEvent, mergeEntitlement, type EntitlementRow, type RcEvent } from '../_shared/revenuecat.ts';
+import { authMatches, entitlementFromEvent, mergeEntitlement, transferIds, type EntitlementRow, type RcEvent } from '../_shared/revenuecat.ts';
+import { fetchPlusEntitlement } from '../_shared/rc-subscriber.ts';
 
 function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
@@ -57,10 +63,13 @@ Deno.serve(async (req) => {
   }
   if (!ev || typeof ev !== 'object') return json({ error: 'bad_request' }, 400);
 
+  const db = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
+
+  const transfer = transferIds(ev);
+  if (transfer) return handleTransfer(db, transfer);
+
   const next = entitlementFromEvent(ev);
   if (!next) return json({ ignored: 'event' });
-
-  const db = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
 
   const { data: stored, error: readError } = await db
     .from('entitlements')
@@ -86,3 +95,43 @@ Deno.serve(async (req) => {
   }
   return json({ ok: true });
 });
+
+// deno-lint-ignore no-explicit-any
+type Db = ReturnType<typeof createClient<any>>;
+
+/** Write rows as-is (the API read is the current truth). 23503 = no such auth user: skip it. */
+async function writeRows(db: Db, rows: EntitlementRow[]): Promise<boolean> {
+  for (const row of rows) {
+    const { error } = await db
+      .from('entitlements')
+      .upsert({ ...row, updated_at: new Date().toISOString() }, { onConflict: 'user_id' });
+    if (error && error.code !== '23503') {
+      console.error('revenuecat-webhook: transfer upsert failed', error.message);
+      return false;
+    }
+  }
+  return true;
+}
+
+async function handleTransfer(db: Db, t: { from: string[]; to: string[] }): Promise<Response> {
+  if (!t.from.length && !t.to.length) return json({ ignored: 'event' });
+  const rows: EntitlementRow[] = t.from
+    .filter((id) => !t.to.includes(id))
+    .map((id) => ({ user_id: id, plus: false, product_id: null, expires_at: null }));
+  const key = Deno.env.get('REVENUECAT_SECRET_KEY');
+  for (const id of t.to) {
+    const r = await fetchPlusEntitlement(id, key, fetch, new Date());
+    if (r.status === 'skipped') {
+      console.error('revenuecat-webhook: REVENUECAT_SECRET_KEY not set, cannot read transferred_to user');
+      continue;
+    }
+    // 500 makes RevenueCat retry the whole event later
+    if (r.status === 'failed') {
+      console.error('revenuecat-webhook: reading transferred_to user from RevenueCat failed');
+      return json({ error: 'failed' }, 500);
+    }
+    rows.push(r.row);
+  }
+  if (!(await writeRows(db, rows))) return json({ error: 'failed' }, 500);
+  return json({ ok: true });
+}

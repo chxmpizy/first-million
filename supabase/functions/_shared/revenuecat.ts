@@ -15,6 +15,9 @@ export type RcEvent = {
   product_id?: string;
   expiration_at_ms?: number | null;
   entitlement_ids?: string[] | null;
+  /** TRANSFER only: app user ids the purchases moved from / to */
+  transferred_from?: string[] | null;
+  transferred_to?: string[] | null;
 };
 
 /** One row of public.entitlements (minus updated_at) */
@@ -38,7 +41,7 @@ export function isUuid(s: unknown): s is string {
 
 /**
  * The entitlements row an event implies, or null when the event doesn't change Plus
- * (TEST, TRANSFER, other types, no `plus` entitlement, or an app user id that isn't a Supabase user).
+ * (TEST, TRANSFER (see transferIds), other types, no `plus` entitlement, or an app user id that isn't a Supabase user).
  */
 export function entitlementFromEvent(ev: RcEvent): EntitlementRow | null {
   if (!ev || typeof ev.type !== 'string') return null;
@@ -53,6 +56,17 @@ export function entitlementFromEvent(ev: RcEvent): EntitlementRow | null {
     product_id: typeof ev.product_id === 'string' && ev.product_id ? ev.product_id : null,
     expires_at: typeof ms === 'number' && Number.isFinite(ms) ? new Date(ms).toISOString() : null,
   };
+}
+
+/**
+ * For a TRANSFER event: the Supabase user ids (valid UUIDs, lower-cased) that lost and gained the
+ * purchases. Null for any other event. The webhook turns Plus off for `from` and reads the current
+ * state of each `to` user from the RevenueCat API (a TRANSFER carries no entitlement or expiry).
+ */
+export function transferIds(ev: RcEvent): { from: string[]; to: string[] } | null {
+  if (!ev || ev.type !== 'TRANSFER') return null;
+  const ids = (v: unknown) => (Array.isArray(v) ? v.filter(isUuid).map((s) => s.toLowerCase()) : []);
+  return { from: ids(ev.transferred_from), to: ids(ev.transferred_to) };
 }
 
 /** expires_at as epoch ms; null (no end date) counts as forever */
