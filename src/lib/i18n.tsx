@@ -37,6 +37,7 @@ const en = {
   reset_save: 'Set new password',
   reset_resend: 'Send a new code',
   reset_back: 'Back to sign in',
+  reset_save_failed: 'Your password was not changed. Request a new code and try again.',
   apple_failed: "Couldn't sign in with Apple. Try again.",
   setup_title: 'Supabase is not set up yet',
   setup_body:
@@ -491,6 +492,7 @@ const th: Record<TKey, string> = {
   reset_save: 'ตั้งรหัสผ่านใหม่',
   reset_resend: 'ส่งรหัสใหม่',
   reset_back: 'กลับไปหน้าเข้าสู่ระบบ',
+  reset_save_failed: 'ยังไม่ได้เปลี่ยนรหัสผ่าน ขอรหัสใหม่แล้วลองอีกครั้ง',
   apple_failed: 'เข้าสู่ระบบด้วย Apple ไม่สำเร็จ ลองอีกครั้ง',
   setup_title: 'ยังไม่ได้ตั้งค่า Supabase',
   setup_body:

@@ -7,6 +7,8 @@ import { Colors, Radius, Spacing } from '@/constants/theme';
 import { ThemeOverride, useTheme } from '@/hooks/use-theme';
 import { MIN_PASSWORD, validateCredentials, validateRecovery, type AuthMode } from '@/lib/credentials';
 import { useI18n } from '@/lib/i18n';
+import { notify } from '@/lib/notify';
+import { completePasswordReset } from '@/lib/password-reset';
 import { supabase, supabaseConfigured } from '@/lib/supabase';
 
 import { AppleSignIn } from './apple-sign-in';
@@ -16,9 +18,10 @@ import { AppleSignIn } from './apple-sign-in';
  * If Supabase isn't configured (.env missing) it shows a setup notice instead.
  *
  * "Forgot password?" resets by emailed code (the Supabase "Reset password" template must include
- * {{ .Token }}): email -> resetPasswordForEmail; code + new password -> verifyOtp (type 'recovery',
- * which signs the user in) -> updateUser({ password }). The new password is asked for together with
- * the code because the root layout leaves the login screen as soon as verifyOtp creates a session.
+ * {{ .Token }}): email -> resetPasswordForEmail; code + new password -> completePasswordReset
+ * (lib/password-reset: verifyOtp, which signs the user in, then updateUser). The new password is asked
+ * for together with the code because the root layout leaves the login screen as soon as verifyOtp
+ * creates a session; if saving it fails we sign out again and show an alert.
  */
 export function LoginForm() {
   const c = useTheme();
@@ -70,15 +73,13 @@ export function LoginForm() {
     if (check === 'bad_code') return setError(t('reset_bad_code'));
     if (check === 'short_password') return setError(t('err_password', { n: MIN_PASSWORD }));
     setLoading(true);
-    const { error: verifyErr } = await supabase.auth.verifyOtp({ email: email.trim(), token: code.trim(), type: 'recovery' });
-    if (verifyErr) {
-      setLoading(false);
-      return setError(t('reset_bad_code'));
-    }
-    // signed in now; set the new password before the app moves on
-    const { error: updateErr } = await supabase.auth.updateUser({ password: newPassword });
+    const out = await completePasswordReset(email, code, newPassword, supabase.auth);
     setLoading(false);
-    if (updateErr) setError(updateErr.message);
+    if (out.ok) return;
+    if (out.step === 'verify') return setError(t('reset_bad_code'));
+    // verifyOtp had signed in, so this screen may be gone: completePasswordReset signed out again
+    // and an alert survives the switch back to login
+    notify(t('reset_title'), t('reset_save_failed'));
   }
 
   async function submit() {
