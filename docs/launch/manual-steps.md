@@ -182,3 +182,44 @@ Checks:
 - Cancel the purchase sheet: nothing changes and no alert shows. Ask to Buy / pending payments show "waiting for approval".
 - **Play:** repeat with a license tester account on an internal testing track build.
 - Thai: switch language and check every line on the Plus screen and the last setup step.
+
+## Accounts: open sign-up, Apple, Settings, account deletion (Task 15)
+
+### Supabase dashboard
+
+- **Authentication → Sign In / Providers:** turn **on** "Allow new users to sign up".
+- **Email provider:** keep it on and turn **on** "Confirm email" (preferred). After creating an account the app says "Check your email…" and switches to Sign in. Set **Authentication → URL Configuration → Site URL** to a page you control (for example the hosted privacy page from Task 16) so the confirmation link lands somewhere sensible.
+- **Apple provider:** turn it on and add `com.firstmillion.app` to **Client IDs** (add `host.exp.Exponent` too only if you test in Expo Go). Native iOS sign-in needs no OAuth secret key.
+
+### Apple Developer
+
+- Identifiers → App ID `com.firstmillion.app` → enable **Sign in with Apple** (`app.json` already sets `ios.usesAppleSignIn` and the `expo-apple-authentication` plugin; EAS syncs the capability on the next build).
+
+### delete-account Edge Function
+
+From the repo root:
+
+```bash
+npx supabase functions deploy delete-account
+npx supabase secrets set REVENUECAT_SECRET_KEY=sk_xxxxxxxx   # RevenueCat → Project settings → API keys → secret key (v1)
+```
+
+- Without `REVENUECAT_SECRET_KEY` the function still deletes the account and logs "REVENUECAT_SECRET_KEY not set, skipping RevenueCat delete".
+- If RevenueCat answers with an error other than 404 the account is still deleted (the user's right to delete comes first); the log line `RevenueCat delete failed, status …` names the user id. Delete that customer by hand in the RevenueCat dashboard.
+- The function only deletes the user named by the caller's JWT. Check: `curl -X POST https://<project-ref>.supabase.co/functions/v1/delete-account` with no token returns `401`.
+- Run `deno check supabase/functions/delete-account/index.ts` before deploying (Deno was not available when this was written).
+
+### Device checks (development build: `eas build --profile development`, Apple sign-in needs a real iPhone)
+
+- Tabs read Today · Plan · Money · Settings. Plan no longer shows language, replay, goal date or sign out.
+- **Create account** with a new email: with "Confirm email" on, the app asks you to check your email; confirm, then sign in. A password under 8 characters shows "Use at least 8 characters…"; `a@b` shows "Enter a valid email address".
+- Sign out (Settings → Sign out → confirm): the login screen shows; sign back in with the same account and your data is there.
+- **Sign in with Apple** on a real iPhone: the Apple sheet opens, after confirming the app signs in (a new user goes to setup). Cancel the sheet: no error shows. The button does not appear on Android or web.
+- Settings → Edit profile: change wake/bed, a block, skills and habits, save; the `settings` row in Supabase has the new values. Goal date: a date today or earlier keeps Save disabled.
+- Weekly review day: tap a day; `settings.review_day` changes (0 = Sunday).
+- Daily reminders: change a time, Save; the reminder fires at the new time.
+- Re-tune my plan: as Free it opens the Plus screen; as Plus it asks to confirm, then rebuilds the plan from today.
+- Manage subscription opens the App Store / Google Play subscription page.
+- Privacy / Terms rows appear only after Task 16 fills `PRIVACY_URL` / `TERMS_URL`.
+- **Delete account:** Settings → Delete account → read the warning → Delete my account → confirm. The app returns to login. In the SQL Editor, `select count(*) from auth.users where id = '<user id>'` is 0 and every table (`settings`, `tasks`, `checks`, `habit_logs`, `money_entries`, `coach_reviews`, `periods`, `period_goals`, `entitlements`) has no rows for that id. With RevenueCat set up, the customer is gone from the RevenueCat dashboard. Signing in again on the same phone as another user never shows the old user's Plus.
+- Thai: switch language and check the login modes, Settings, profile editor and delete confirmation.

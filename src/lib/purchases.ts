@@ -5,6 +5,7 @@
  *   id as the RevenueCat app user id, so webhooks map straight to public.entitlements.
  * - Without an API key (EXPO_PUBLIC_RC_IOS_KEY / EXPO_PUBLIC_RC_ANDROID_KEY), in Expo Go (no native
  *   store) or on web, nothing is configured: every helper no-ops and the paywall shows "not available".
+ * - logOutPurchases() runs on sign-out and account deletion (lib/account).
  * - usePlus() is a UI hint only. The server reads public.entitlements (written by revenuecat-webhook).
  */
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -44,10 +45,13 @@ function isExpoGo(): boolean {
   return Constants.executionEnvironment === ExecutionEnvironment.StoreClient;
 }
 
+/** Purchases.configure ran (it must run only once per app launch) */
+let sdkConfigured = false;
+/** The signed-in user RevenueCat is set up for; null = not ready (no key, or signed out) */
 let configuredFor: string | null = null;
 const listeners = new Set<() => void>();
 
-function setConfigured(id: string) {
+function setConfigured(id: string | null) {
   configuredFor = id;
   listeners.forEach((l) => l());
 }
@@ -70,11 +74,27 @@ export function configurePurchases(userId: string): void {
   });
   if (!key || isExpoGo()) return;
   try {
-    if (configuredFor === null) Purchases.configure({ apiKey: key, appUserID: userId });
-    else Purchases.logIn(userId).catch(() => {});
+    if (!sdkConfigured) {
+      Purchases.configure({ apiKey: key, appUserID: userId });
+      sdkConfigured = true;
+    } else Purchases.logIn(userId).catch(() => {});
     setConfigured(userId);
   } catch {
     // a missing native module (or a bad key) must never crash the app: purchases stay unavailable
+  }
+}
+
+/**
+ * On sign-out and after account deletion: forget this user in RevenueCat so the next user on this
+ * phone never sees their customer info. No-op when RevenueCat isn't set up; never throws.
+ */
+export async function logOutPurchases(): Promise<void> {
+  if (!sdkConfigured || configuredFor === null) return;
+  setConfigured(null);
+  try {
+    await Purchases.logOut();
+  } catch {
+    // already anonymous, or offline: the next logIn replaces the user anyway
   }
 }
 

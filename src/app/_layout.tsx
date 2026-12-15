@@ -16,7 +16,7 @@ import { Colors } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { AuthProvider, useAuth } from '@/lib/auth';
 import { I18nProvider } from '@/lib/i18n';
-import { configurePurchases } from '@/lib/purchases';
+import { configurePurchases, logOutPurchases } from '@/lib/purchases';
 import { useSettings } from '@/lib/queries';
 
 SplashScreen.preventAutoHideAsync();
@@ -65,9 +65,12 @@ function RootNavigator({ client }: { client: QueryClient }) {
     if (userId) configurePurchases(userId);
   }, [userId]);
 
-  // ล้าง cache เมื่อออกจากระบบ
+  // ล้าง cache เมื่อออกจากระบบ (also when the session ends on its own, e.g. a revoked refresh token)
   useEffect(() => {
-    if (!session) client.clear();
+    if (!session) {
+      client.clear();
+      logOutPurchases();
+    }
   }, [session, client]);
 
   if (!ready) return null;
@@ -87,6 +90,7 @@ function RootNavigator({ client }: { client: QueryClient }) {
           <Stack.Screen name="task" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
           <Stack.Screen name="coach" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
           <Stack.Screen name="paywall" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
+          <Stack.Screen name="profile" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
         </Stack.Protected>
         <Stack.Protected guard={!!session}>
           <Stack.Screen name="onboarding" options={{ animation: 'fade', gestureEnabled: false }} />

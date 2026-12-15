@@ -5,6 +5,7 @@ import Purchases, { PURCHASES_ERROR_CODE } from 'react-native-purchases';
 import {
   buyPlus,
   configurePurchases,
+  logOutPurchases,
   hasPlus,
   pickPlusPackages,
   purchasesReady,
@@ -123,6 +124,29 @@ describe('when configured', () => {
     configurePurchases('9a8b7c6d-1e2f-4a3b-8c4d-5e6f7a8b9c0d');
     expect(configure).not.toHaveBeenCalled();
     expect(logIn).toHaveBeenCalledWith('9a8b7c6d-1e2f-4a3b-8c4d-5e6f7a8b9c0d');
+  });
+
+  test('logOutPurchases logs out; the same user signing back in logs in again', async () => {
+    const logOut = jest.spyOn(Purchases, 'logOut');
+    const configure = jest.spyOn(Purchases, 'configure');
+    const logIn = jest.spyOn(Purchases, 'logIn');
+    await logOutPurchases();
+    expect(logOut).toHaveBeenCalledTimes(1);
+    expect(purchasesReady()).toBe(false);
+    // a second sign-out is a no-op
+    await logOutPurchases();
+    expect(logOut).toHaveBeenCalledTimes(1);
+    configurePurchases('9a8b7c6d-1e2f-4a3b-8c4d-5e6f7a8b9c0d');
+    expect(configure).not.toHaveBeenCalled();
+    expect(logIn).toHaveBeenCalledWith('9a8b7c6d-1e2f-4a3b-8c4d-5e6f7a8b9c0d');
+    expect(purchasesReady()).toBe(true);
+  });
+
+  test('logOutPurchases swallows RevenueCat errors', async () => {
+    jest.spyOn(Purchases, 'logOut').mockRejectedValue(new Error('anonymous'));
+    await expect(logOutPurchases()).resolves.toBeUndefined();
+    expect(purchasesReady()).toBe(false);
+    configurePurchases('9a8b7c6d-1e2f-4a3b-8c4d-5e6f7a8b9c0d');
   });
 
   test('buyPlus returns true when the plus entitlement is active', async () => {

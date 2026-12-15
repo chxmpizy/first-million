@@ -68,6 +68,12 @@ const ICONS = {
   trash: ['trash', 'delete'],
   close: ['xmark', 'close'],
   globe: ['globe', 'language'],
+  settings: ['gearshape.fill', 'settings'],
+  person: ['person.crop.circle', 'person'],
+  bell: ['bell', 'notifications'],
+  card: ['creditcard', 'credit_card'],
+  doc: ['doc.text', 'description'],
+  refresh: ['arrow.triangle.2.circlepath', 'autorenew'],
 } as const;
 export type IconName = keyof typeof ICONS;
 

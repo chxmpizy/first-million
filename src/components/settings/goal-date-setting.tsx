@@ -1,22 +1,24 @@
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 
+import { validateGoalDate } from '@/components/onboarding';
 import { AppText, Button, Card, Field } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
-import { isValidDay } from '@/lib/date';
+import { toDay } from '@/lib/date';
 import { useI18n } from '@/lib/i18n';
 import { notify } from '@/lib/notify';
-import { useSaveDeadline, type Settings } from '@/lib/queries';
+import { useUpdateSettings, type Settings } from '@/lib/queries';
 
-/** Settings card: edit the goal deadline (YYYY-MM-DD) and save it */
-export function DeadlineSetting({ settings }: { settings?: Settings }) {
+/** Settings card: edit the money goal date (YYYY-MM-DD, after today) and save it */
+export function GoalDateSetting({ settings }: { settings?: Settings }) {
   const { t } = useI18n();
-  const save = useSaveDeadline();
-  const [deadline, setDeadline] = useState('');
+  const save = useUpdateSettings();
+  const current = settings?.goalDate ?? settings?.deadline ?? '';
+  const [day, setDay] = useState(current);
 
   useEffect(() => {
-    if (settings) setDeadline(settings.deadline);
-  }, [settings]);
+    setDay(current);
+  }, [current]);
 
   return (
     <Card>
@@ -26,16 +28,16 @@ export function DeadlineSetting({ settings }: { settings?: Settings }) {
       <View style={{ flexDirection: 'row', gap: Spacing.sm }}>
         <Field
           style={{ flex: 1, minWidth: 0 }}
-          value={deadline}
-          onChangeText={setDeadline}
+          value={day}
+          onChangeText={setDay}
           placeholder="YYYY-MM-DD"
           autoCorrect={false}
         />
         <Button
           label={t('save')}
           loading={save.isPending}
-          disabled={!isValidDay(deadline) || deadline === settings?.deadline}
-          onPress={() => save.mutate(deadline, { onError: (e) => notify(t('save_failed'), e.message) })}
+          disabled={!validateGoalDate(day, toDay()) || day === current}
+          onPress={() => save.mutate({ goalDate: day }, { onError: (e) => notify(t('save_failed'), e.message) })}
         />
       </View>
     </Card>

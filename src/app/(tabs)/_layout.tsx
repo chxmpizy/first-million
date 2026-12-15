@@ -12,6 +12,7 @@ const TABS: { name: string; label: TKey; icon: IconName }[] = [
   { name: 'index', label: 'tab_today', icon: 'home' },
   { name: 'plan', label: 'tab_plan', icon: 'plan' },
   { name: 'money', label: 'tab_money', icon: 'money' },
+  { name: 'settings', label: 'tab_settings', icon: 'settings' },
 ];
 
 /** แถบเมนูลอยทรงเม็ดยา: แท็บที่เลือกเป็นปุ่มดำมีชื่อ แท็บอื่นเป็นวงกลม */

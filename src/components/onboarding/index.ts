@@ -13,7 +13,7 @@ export { StrengthsStep } from './strengths-step';
 export { HabitsStep } from './habits-step';
 export { ConsentStep } from './consent-step';
 export { WhyStep } from './why-step';
-export { RemindersStep } from './reminders-step';
+export { RemindersStep, ReminderList } from './reminders-step';
 export { TimeWheel } from './time-wheel';
 export { CommitStep } from './commit-step';
 export { FeaturesStep } from './features-step';

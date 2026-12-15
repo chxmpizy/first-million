@@ -1,31 +1,25 @@
 /**
- * Plan tab: the money goal, then the plan's periods with their goals, then settings.
+ * Plan tab: the money goal, then the plan's periods with their goals.
  *
  * Sections, top to bottom (components in src/components/plan/ and src/components/goals/):
  *   1. SavingsCard          money goal with savings progress
  *   2. PeriodCard × N       each period with its goals (+/- buttons, edit, add); the active one opens by default
- *   3. Settings (until the Settings tab exists):
- *      - LanguageSetting       English / ไทย
- *      - ReplayOnboardingCard  run setup again
- *      - DeadlineSetting       goal date
- *   4. Sign out button (also in the header)
+ * Language, reminders, goal date, replay setup and sign out live in the Settings tab.
  *
  * Progress is computed from habit logs (shared/progress.ts); only the +/- adjust is stored.
  */
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { Alert, Platform } from 'react-native';
 
 import { SavingsCard } from '@/components/goals';
-import { DeadlineSetting, LanguageSetting, PeriodCard, ReplayOnboardingCard } from '@/components/plan';
-import { AppText, Button, Card, IconButton, QueryState, Screen, SectionTitle } from '@/components/ui';
+import { PeriodCard } from '@/components/plan';
+import { AppText, Button, Card, QueryState, Screen } from '@/components/ui';
 import { daysBetween, parseDay, toDay } from '@/lib/date';
 import { computeFigures } from '@/lib/figures';
 import { useI18n } from '@/lib/i18n';
 import { notify } from '@/lib/notify';
 import { useAdjustGoal, useGoals, usePeriods, useSaveGoal, useSavePeriod, type PeriodGoal } from '@/lib/plan-queries';
 import { useHabitLogs, useMoney, useSettings, useTasks } from '@/lib/queries';
-import { supabase } from '@/lib/supabase';
 import { goalProgress, periodMoney, periodStatus } from '@shared/progress';
 
 export default function PlanScreen() {
@@ -59,23 +53,8 @@ export default function PlanScreen() {
 
   const fail = (e: Error) => notify(t('save_failed'), e.message);
 
-  function signOut() {
-    const go = () => supabase.auth.signOut();
-    if (Platform.OS === 'web') {
-      if (window.confirm(t('sign_out_q'))) go();
-      return;
-    }
-    Alert.alert(t('sign_out_q'), undefined, [
-      { text: t('cancel'), style: 'cancel' },
-      { text: t('sign_out'), style: 'destructive', onPress: go },
-    ]);
-  }
-
   return (
-    <Screen
-      title={t('plan_title')}
-      subtitle={t('plan_sub')}
-      right={<IconButton icon="logout" label={t('sign_out')} onPress={signOut} />}>
+    <Screen title={t('plan_title')} subtitle={t('plan_sub')}>
       <QueryState loading={periods.isLoading || goals.isLoading} error={periods.error ?? goals.error ?? money.error} />
 
       <SavingsCard f={f} goal={settings.data?.moneyGoal ?? 1_000_000} daysLeft={daysLeft} />
@@ -118,12 +97,6 @@ export default function PlanScreen() {
           />
         );
       })}
-
-      <SectionTitle title={t('settings')} />
-      <LanguageSetting />
-      <ReplayOnboardingCard settings={settings.data} />
-      <DeadlineSetting settings={settings.data} />
-      <Button label={t('sign_out')} kind="danger" icon="logout" onPress={signOut} />
     </Screen>
   );
 }

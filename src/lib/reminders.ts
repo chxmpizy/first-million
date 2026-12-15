@@ -41,6 +41,16 @@ export function hhmm(h: number, m: number) {
   return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
 }
 
+/** Notification title + body per slot, in the app's language */
+export function reminderText(
+  t: (key: `notif_${ReminderSlot}_${'t' | 'b'}`) => string,
+): Record<ReminderSlot, { title: string; body: string }> {
+  return Object.fromEntries(SLOTS.map((s) => [s, { title: t(`notif_${s}_t`), body: t(`notif_${s}_b`) }])) as Record<
+    ReminderSlot,
+    { title: string; body: string }
+  >;
+}
+
 // show reminders as banners even while the app is open
 if (Platform.OS !== 'web') {
   Notifications.setNotificationHandler({

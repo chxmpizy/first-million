@@ -19,6 +19,7 @@ export const INTRO_ELIGIBILITY_STATUS = {
 const Purchases = {
   configure: (_config: { apiKey: string; appUserID?: string | null }) => {},
   logIn: async (_id: string) => ({ customerInfo: noCustomer, created: false }),
+  logOut: async () => noCustomer,
   getCustomerInfo: async () => noCustomer,
   getOfferings: async () => ({ current: null, all: {} }),
   purchasePackage: async (_pkg: unknown) => ({ customerInfo: noCustomer, productIdentifier: '' }),

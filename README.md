@@ -1,6 +1,8 @@
 # First Million
 
-แอปติดตามแผน "ล้านแรกก่อน 24" สำหรับใช้คนเดียว ข้อมูลเก็บบน Supabase ทำให้เปิดจากเครื่องไหนก็เห็นข้อมูลชุดเดียวกัน
+แอปวางแผนสู่เงินล้านแรก ใครก็สมัครได้ (อีเมล หรือ Sign in with Apple บน iOS) ข้อมูลของแต่ละคนเก็บบน Supabase (RLS: เห็นเฉพาะแถวของตัวเอง) ทำให้เปิดจากเครื่องไหนก็เห็นข้อมูลชุดเดียวกัน
+
+ข้อมูลที่เก็บบน Supabase: โปรไฟล์จาก setup ในแถว `settings` ของผู้ใช้ (ชื่อที่ไม่บังคับ บทบาท **ช่วงอายุ** **รายได้ต่อเดือน** เวลาตื่น/นอน ช่วงทำงาน/เรียน ทักษะ นิสัย เป้าเงินและวันเป้าหมาย) รวมถึงแผน งาน บันทึกเงิน และสรุปจากโค้ช ที่เก็บแค่ในเครื่อง: ภาษา เวลาแจ้งเตือนรายวัน และค่าที่ใช้เติมฟอร์ม setup ตอนเล่นซ้ำ ผู้ใช้ลบบัญชีและข้อมูลทั้งหมดได้เองที่ Settings → Delete account
 
 - **วันนี้:** เช็กลิสต์กิจวัตร 9 ข้อ, จำนวนวันที่ทำติดกัน และตารางย้อนหลัง 21 วัน
 - **สัปดาห์:** แผน 12 สัปดาห์แรก ติ๊กงานได้ทีละข้อ และสัปดาห์ปัจจุบันจะเปิดไว้ให้อัตโนมัติ
@@ -30,9 +32,12 @@ supabase/migrations/   SQL สร้างตาราง + RLS
 ### 1. Supabase
 1. สร้างโปรเจกต์ใหม่ที่ supabase.com
 2. ไปที่ **SQL Editor** แล้วรันไฟล์ `supabase/migrations/0001_init.sql` ตามด้วย `0002_tasks.sql` และ `0003_onboarding.sql` (รันซ้ำได้ ไม่เสียหาย)
-3. ไปที่ **Authentication → Users → Add user** สร้างบัญชีของคุณด้วยอีเมลและรหัสผ่าน (ติ๊ก Auto Confirm)
-4. ไปที่ **Authentication → Sign In / Providers** แล้วปิด **Allow new users to sign up** เพื่อไม่ให้คนอื่นสมัครเข้ามาได้
-5. ไปที่ **Project Settings → API** คัดลอก Project URL และ publishable key (หรือ anon key)
+   แล้วรัน `0004_coach.sql` และ `0005_public.sql`
+3. ไปที่ **Authentication → Sign In / Providers** แล้ว**เปิด Allow new users to sign up** (แอปมีหน้าสร้างบัญชีแล้ว)
+4. ในหน้าเดียวกัน เปิด **Email** provider และ**เปิด Confirm email** (แนะนำ): ผู้ใช้ใหม่ต้องกดลิงก์ยืนยันในอีเมลก่อนเข้าสู่ระบบ แอปจะบอกให้เช็กอีเมลหลังสมัคร
+5. เปิด provider **Apple** แล้วใส่ bundle id `com.firstmillion.app` ในช่อง **Client IDs** (สำหรับ Sign in with Apple แบบ native บน iOS ไม่ต้องตั้ง OAuth secret) ฝั่ง Apple Developer: เปิด capability **Sign in with Apple** ให้ App ID `com.firstmillion.app`
+6. ไปที่ **Project Settings → API** คัดลอก Project URL และ publishable key (หรือ anon key)
+7. Deploy Edge Function `delete-account` (ใช้ตอนผู้ใช้ลบบัญชี) และตั้ง secret `REVENUECAT_SECRET_KEY` ถ้าใช้ RevenueCat ดู `docs/launch/manual-steps.md`
 
 ### 2. โปรเจกต์
 ```bash
@@ -41,7 +46,7 @@ npm install
 ```bash
 cp .env.example .env
 ```
-ใส่ค่าที่ได้จากขั้นที่ 1.5 ลงใน `.env` แล้วรัน
+ใส่ค่าที่ได้จากขั้นที่ 1.6 ลงใน `.env` แล้วรัน
 ```bash
 npx expo start
 ```
@@ -92,7 +97,7 @@ npx eas-cli@latest env:create --name EXPO_PUBLIC_SUPABASE_KEY --value "sb_publis
 ## To-do list และภาษา
 - รายการงานเริ่มต้นมาจาก "task packs" ที่เลือกตอน setup (`src/data/default-tasks.ts`) หลังจากนั้นเพิ่ม/แก้/ลบได้อิสระ
 - เพิ่มงาน: ปุ่ม + · แก้ไข: แตะงานแล้วกด Edit หรือกดค้าง · ลบ: แตะงานแล้วกด Delete
-- ภาษาเริ่มต้นเป็นอังกฤษ เปลี่ยนได้ที่หน้า login (มุมขวาบน) หรือ Plan → Settings
+- ภาษาเริ่มต้นเป็นอังกฤษ เปลี่ยนได้ที่หน้า login (มุมขวาบน) หรือแท็บ Settings
 - ข้อความแปลอยู่ที่ `src/lib/i18n.tsx` เนื้อหา roadmap ภาษาอังกฤษอยู่ที่ `src/data/roadmap.en.ts`
 
 ## Onboarding
@@ -100,7 +105,7 @@ npx eas-cli@latest env:create --name EXPO_PUBLIC_SUPABASE_KEY --value "sb_publis
 - **Setup** (6 ขั้น หลัง login ครั้งแรก) — `src/app/onboarding.tsx`
   1. ภาษา 2. เส้นชัย (วันเกิด + อายุเป้าหมาย ค่าเริ่มต้น 24 หรือเลือกวันที่เอง) 3. เงินเก็บเริ่มต้น (ข้ามได้)
   4. เลือก task packs 5. เหตุผลที่ทำ ("why" แสดงบนหน้า Today) 6. คำสัญญา 3 ข้อ
-- เล่นซ้ำได้ที่ Plan → Replay setup (packs จะไม่ถูกเลือกไว้ เพื่อไม่ให้งานซ้ำ)
+- เล่นซ้ำได้ที่ Settings → Replay setup (packs จะไม่ถูกเลือกไว้ เพื่อไม่ให้งานซ้ำ)
 - ต้องรัน `0003_onboarding.sql` ก่อน ถ้ายังไม่รัน แอปจะข้าม setup และปุ่ม Replay จะกดไม่ได้
 
 ## โค้ช AI ประจำสัปดาห์

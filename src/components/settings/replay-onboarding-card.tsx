@@ -5,7 +5,7 @@ import { Spacing } from '@/constants/theme';
 import { useI18n } from '@/lib/i18n';
 import type { Settings } from '@/lib/queries';
 
-/** Settings card: run the onboarding again (disabled until the DB migration is applied) */
+/** Settings card: run the whole setup again (a Plus user then gets a re-tuned plan) */
 export function ReplayOnboardingCard({ settings }: { settings?: Settings }) {
   const { t } = useI18n();
   const blocked = !!settings && !settings.hasOnboardingColumns;

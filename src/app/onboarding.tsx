@@ -1,5 +1,5 @@
 /**
- * Onboarding shown after first sign-in (or replayed from Plan → Settings).
+ * Onboarding shown after first sign-in (or replayed from Settings).
  * One question per screen on a light grey page, pill answers, big black Continue at the bottom.
  *
  * Layout (components in src/components/onboarding/):
@@ -80,7 +80,7 @@ import { computeFigures } from '@/lib/figures';
 import { useI18n } from '@/lib/i18n';
 import { loadProfile, saveProfile } from '@/lib/profile';
 import { useFinishOnboarding, useMoney, useSettings, type Role, type Settings } from '@/lib/queries';
-import { applyReminders, loadReminders, SLOTS, type ReminderSlot, type Reminders } from '@/lib/reminders';
+import { applyReminders, loadReminders, reminderText, SLOTS, type Reminders } from '@/lib/reminders';
 import type { Habit, Skill } from '@shared/playbooks';
 import type { Block } from '@shared/slots';
 
@@ -195,10 +195,7 @@ function Flow({ settings, latestSavings }: { settings: Settings; latestSavings: 
 
   async function saveReminders(r: Reminders) {
     setSavingReminders(true);
-    const text = Object.fromEntries(
-      SLOTS.map((s) => [s, { title: t(`notif_${s}_t`), body: t(`notif_${s}_b`) }]),
-    ) as Record<ReminderSlot, { title: string; body: string }>;
-    const res = await applyReminders(r, text).catch(() => 'ok' as const);
+    const res = await applyReminders(r, reminderText(t)).catch(() => 'ok' as const);
     setSavingReminders(false);
     if (res === 'denied' && !reminderNotice) {
       // explain once, the next tap moves on

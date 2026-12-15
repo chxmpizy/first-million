@@ -355,15 +355,37 @@ export function useFinishOnboarding() {
   });
 }
 
-export function useSaveDeadline() {
+/** Fields Settings can edit after setup */
+export type SettingsPatch = Partial<
+  Pick<Settings, 'displayName' | 'role' | 'wake' | 'bed' | 'workBlocks' | 'skills' | 'badHabits' | 'goalDate' | 'reviewDay'>
+>;
+
+/** Pure: only the given fields, as settings columns (+ updated_at) */
+export function settingsPatchToRow(p: SettingsPatch): Record<string, unknown> {
+  const row: Record<string, unknown> = {};
+  if (p.displayName !== undefined) row.display_name = p.displayName.trim();
+  if (p.role !== undefined) row.role = p.role;
+  if (p.wake !== undefined) row.wake_time = p.wake;
+  if (p.bed !== undefined) row.bed_time = p.bed;
+  if (p.workBlocks !== undefined) row.work_blocks = p.workBlocks;
+  if (p.skills !== undefined) row.skills = p.skills;
+  if (p.badHabits !== undefined) row.bad_habits = p.badHabits;
+  if (p.goalDate !== undefined) {
+    // deadline is the pre-0005 column; keep both in step
+    row.goal_date = p.goalDate;
+    if (p.goalDate) row.deadline = p.goalDate;
+  }
+  if (p.reviewDay !== undefined) row.review_day = p.reviewDay;
+  row.updated_at = new Date().toISOString();
+  return row;
+}
+
+/** Save part of the settings row (profile edit, goal date, review day) */
+export function useUpdateSettings() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (deadline: string) => {
-      unwrap(
-        await supabase
-          .from('settings')
-          .upsert({ deadline, goal_date: deadline, updated_at: new Date().toISOString() }, { onConflict: 'user_id' }),
-      );
+    mutationFn: async (p: SettingsPatch) => {
+      unwrap(await supabase.from('settings').upsert(settingsPatchToRow(p), { onConflict: 'user_id' }));
     },
     onSettled: () => qc.invalidateQueries({ queryKey: keys.settings }),
   });
