@@ -1,10 +1,13 @@
 /**
  * Shown right after setup. Builds the plan (generate-plan Edge Function, up to ~2 minutes), then
  * shows the first period, its goals, today's first tasks and the playbook's first principles.
- * A Free user replaying setup gets `plus_required`: skip quietly, keep the current plan.
+ * A Free user replaying setup (`from: 'replay'`) gets `plus_required`: skip quietly, keep the current plan.
+ * Anywhere else `plus_required` shows a message: from Settings' re-tune it means Plus hasn't reached
+ * the server yet (the entitlement query is refreshed).
  * A Plus user who used today's plan builds gets `limit_reached`: say when they come back.
  */
 import { router, useLocalSearchParams } from 'expo-router';
+import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -16,6 +19,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { parseDay, toDay } from '@/lib/date';
 import { useI18n } from '@/lib/i18n';
 import { PlanError, planModeFrom, useGeneratePlan, useGoals, usePeriodMap, usePeriods } from '@/lib/plan-queries';
+import { entitlementKey } from '@/lib/purchases';
 import { useSettings, useTasks } from '@/lib/queries';
 import { occursOn, sortTasks } from '@/lib/tasks';
 import { playbookById } from '@shared/playbooks';
@@ -25,8 +29,10 @@ export default function PlanReadyScreen() {
   const c = useTheme();
   const insets = useSafeAreaInsets();
   const { t, lang, short, long } = useI18n();
-  const { mode: modeParam } = useLocalSearchParams<{ mode?: string }>();
+  const { mode: modeParam, from } = useLocalSearchParams<{ mode?: string; from?: string }>();
   const initialMode = planModeFrom(modeParam);
+  const fromReplay = from === 'replay';
+  const qc = useQueryClient();
   const generate = useGeneratePlan();
   const started = useRef(false);
 
@@ -40,9 +46,12 @@ export default function PlanReadyScreen() {
     generate.mutate(
       { mode },
       {
-        // a Free user replaying setup: keep the current plan and go on
         onError: (e) => {
-          if (e instanceof PlanError && e.code === 'plus_required') router.replace('/(tabs)');
+          if (!(e instanceof PlanError) || e.code !== 'plus_required') return;
+          // a Free user replaying setup: keep the current plan and go on
+          if (fromReplay) router.replace('/(tabs)');
+          // otherwise the server hasn't seen Plus yet (or it lapsed): refresh what we show
+          else qc.invalidateQueries({ queryKey: entitlementKey });
         },
       },
     );
@@ -69,8 +78,9 @@ export default function PlanReadyScreen() {
     <View style={{ flex: 1, backgroundColor: c.background }}>{children}</View>
   );
 
-  // plus_required is handled in onError (we navigate away); keep the spinner up meanwhile
-  const skipping = generate.error instanceof PlanError && generate.error.code === 'plus_required';
+  // plus_required on a replay is handled in onError (we navigate away); keep the spinner up meanwhile
+  const plusRequired = generate.error instanceof PlanError && generate.error.code === 'plus_required';
+  const skipping = plusRequired && fromReplay;
 
   if (generate.isPending || generate.isIdle || skipping) {
     return wrap(
@@ -100,6 +110,28 @@ export default function PlanReadyScreen() {
         </AppText>
         <View style={styles.actions}>
           <PillButton label={t('pr_skip')} onPress={() => router.replace('/(tabs)')} />
+        </View>
+      </View>,
+    );
+  }
+
+  if (plusRequired) {
+    const retune = initialMode === 'retune';
+    return wrap(
+      <View style={[styles.center, { paddingBottom: insets.bottom + Spacing.lg }]}>
+        <AppText variant="title" style={styles.text}>
+          {retune ? t('pr_plus_pending_title') : t('pr_plus_needed_title')}
+        </AppText>
+        <AppText muted style={styles.text}>
+          {retune ? t('pr_plus_pending_body') : t('pr_plus_needed_body')}
+        </AppText>
+        <View style={styles.actions}>
+          {retune ? (
+            <PillButton label={t('pr_retry')} onPress={() => run(initialMode)} />
+          ) : (
+            <PillButton label={t('st_get_plus')} onPress={() => router.replace('/paywall')} />
+          )}
+          <PillButton tone="plain" label={t('pr_skip')} onPress={() => router.replace('/(tabs)')} />
         </View>
       </View>,
     );

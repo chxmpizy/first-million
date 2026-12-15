@@ -195,7 +195,11 @@ function Flow({ settings, latestSavings }: { settings: Settings; latestSavings: 
       },
       {
         // setup is saved; build the plan next (a replay re-tunes, and a Free user's replay is skipped quietly there)
-        onSuccess: () => router.replace({ pathname: '/plan-ready', params: { mode: replay ? 'retune' : 'first' } }),
+        onSuccess: () =>
+          router.replace({
+            pathname: '/plan-ready',
+            params: replay ? { mode: 'retune', from: 'replay' } : { mode: 'first' },
+          }),
       },
     );
   }
