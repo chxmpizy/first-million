@@ -79,7 +79,7 @@ npx supabase functions deploy delete-account
 
 ### 5. RevenueCat
 
-Create products `plus_monthly` and `plus_yearly` in App Store Connect and Play Console, attach both to an entitlement named `plus`, and make an offering with Monthly and Annual packages current. Point the RevenueCat webhook at `https://<project-ref>.supabase.co/functions/v1/revenuecat-webhook` with the Authorization header set to your webhook secret. Details are in `docs/launch/manual-steps.md`.
+Create products `plus_monthly` and `plus_yearly` in App Store Connect and Play Console, attach both to an entitlement named `plus`, and make an offering with Monthly and Annual packages current. Point the RevenueCat webhook at `https://<project-ref>.supabase.co/functions/v1/revenuecat-webhook` with the Authorization header set to `Bearer <your webhook secret>`. Details are in `docs/launch/manual-steps.md`.
 
 ### 6. Run
 
