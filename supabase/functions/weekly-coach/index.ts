@@ -3,8 +3,9 @@
 // POST { lang: 'en' | 'th', today?: 'YYYY-MM-DD' } with the user's JWT.
 // Reads the user's own numbers (money goal and goal date from their profile, savings, income,
 // to-do completion, the active plan period and its goals, the habits they named, their playbook's
-// principles), asks Claude for a short review plus 3 tasks the user can add in one tap, saves the
-// review and returns it.
+// principles) and their current task list (ids, titles, times, days), asks Claude for a short review
+// plus up to 5 plan changes (add / move / remove a task, set a goal target) the user can apply in one
+// tap, saves the review and returns it. Old reviews have `suggestions` (3 tasks) instead of `changes`.
 //
 // Limits (coachAllowance in _shared/limits.ts, Asia/Bangkok calendar): Free 4 per month, Plus 10
 // per day (silent fair use). Checked before the AI call; only a saved (successful) review counts.
@@ -19,15 +20,17 @@
 // SUPABASE_URL and the secret key (SUPABASE_SECRET_KEYS, or the legacy SUPABASE_SERVICE_ROLE_KEY)
 // are provided by Supabase automatically.
 //
-// Privacy: only whitelisted numbers and labels go to the AI. Never the name or email.
+// Privacy: only whitelisted numbers and labels go to the AI. Never the name or email. Task and goal
+// ids are sent so the coach can name what to change; they are not stored in `stats`.
 
 import Anthropic from '@anthropic-ai/sdk';
 import { createClient } from '@supabase/supabase-js';
 
 import { remainingBudget } from '../_shared/budget.ts';
+import { changesJsonSchema, cleanChanges, type ChangeContext, type PlanChange } from '../_shared/changes.ts';
 import { bangkokMonthStart, coachAllowance, isPlus } from '../_shared/limits.ts';
 import { playbookById } from '../_shared/playbooks.ts';
-import { bangkokToday } from '../_shared/profile.ts';
+import { bangkokToday, profileFromSettings } from '../_shared/profile.ts';
 import { goalProgress, periodMoney, periodStatus } from '../_shared/progress.ts';
 
 const MODEL = 'claude-haiku-5-5';
@@ -67,37 +70,26 @@ const weekdayOf = (s: string) => new Date(dayMs(s)).getUTCDay();
 const REVIEW_SCHEMA = {
   type: 'object',
   additionalProperties: false,
-  required: ['headline', 'summary', 'wins', 'focus', 'suggestions'],
+  required: ['headline', 'summary', 'wins', 'focus', 'changes'],
   properties: {
     headline: { type: 'string', description: 'One short line: the verdict on the week.' },
     summary: { type: 'string', description: '2-4 sentences on pace and what the numbers say.' },
     wins: { type: 'array', items: { type: 'string' }, description: '1-3 specific things that went well.' },
     focus: { type: 'string', description: 'The one thing to focus on next week, one sentence.' },
-    suggestions: {
-      type: 'array',
-      description: 'Exactly 3 concrete tasks for next week.',
-      items: {
-        type: 'object',
-        additionalProperties: false,
-        required: ['title', 'note', 'category', 'days', 'reason'],
-        properties: {
-          title: { type: 'string', description: 'Short task title, max 60 characters, starts with a verb.' },
-          note: { type: 'string', description: '2-4 short steps, one per line.' },
-          category: { type: 'string', enum: [...CATEGORIES] },
-          days: {
-            type: 'array',
-            items: { type: 'integer' },
-            description: 'Weekdays to repeat on (0 = Sunday ... 6 = Saturday). Empty array = one-off task.',
-          },
-          reason: { type: 'string', description: 'One sentence: why this moves the goal.' },
-        },
-      },
-    },
+    changes: changesJsonSchema,
   },
 } as const;
 
+/** `suggestions` only exists on old saved reviews; new ones always save it empty */
 type Suggestion = { title: string; note: string; category: Category; days: number[]; reason: string };
-type Review = { headline: string; summary: string; wins: string[]; focus: string; suggestions: Suggestion[] };
+type Review = {
+  headline: string;
+  summary: string;
+  wins: string[];
+  focus: string;
+  changes: PlanChange[];
+  suggestions: Suggestion[];
+};
 
 /** What each bad-habit id in the stats means (ids come from onboarding) */
 const HABIT_MEANING = {
@@ -124,8 +116,12 @@ How to coach:
 - Point to specific tasks and period goals by name: what they kept doing and what they skipped.
 - If the week shows signs of one of their named bad habits (skipped tasks, low completion), name it kindly and specifically, and give one small, concrete counter-move (for example: phone in another room for the first 30 minutes of deep work). Treat it as a normal obstacle, never a character flaw. No shaming, no guilt, no lectures.
 - Be warm and direct, like a mentor a few years older. No hype, no emojis.
-- Suggest exactly 3 tasks for next week. Each must be small enough to start this week and move an active period goal, earning, saving, or the habit that is getting in the way. Prefer client outreach, selling, raising prices, shipping work, tracking spending, and fixing the habit they missed most. Do not repeat a task they already have unless you change it meaningfully.
-- Use the "days" field for recurring tasks (for example [1,3,5]) and an empty array for a one-off task.
+- Propose up to 5 concrete changes to their plan ("changes"), most important first. The user reviews each one and applies it with one tap, so each must stand on its own and have a one-sentence reason. Options:
+  - add_task: a new repeating task, small enough to start this week, that moves an active period goal, earning, saving, or the habit getting in the way. Prefer client outreach, selling, raising prices, shipping work, tracking spending, and fixing the habit they missed most. Do not add a task they already have.
+  - move_task: a new time (and, for a repeating task, new weekdays) for a task they keep skipping at its current time. Moving a repeating task changes it on all its days. Use an empty days array to keep its days.
+  - remove_task: drop a task that is clearly not working or crowds the day. Only when the week shows it.
+  - set_goal_target: raise or lower an active period goal's target when progress shows it is far too easy or out of reach.
+- Times are HH:MM on :00 or :30, inside their waking hours, outside their work/study blocks and not on top of their other tasks (see "plan" below). Use only the task and goal ids you are given. If nothing needs to change, return an empty list.
 
 Limits:
 - You coach habits, business building, income and spending. You do not give investment advice: never recommend specific stocks, funds, crypto, trading, loans, or financial products. If investing comes up, say that is a question for a licensed financial adviser.
@@ -197,13 +193,14 @@ Deno.serve(async (req) => {
   }
 
   // the user's numbers
-  let stats: Stats | null;
+  let loaded: Loaded | null;
   try {
-    stats = await loadStats(db, userId, today, lang);
+    loaded = await loadStats(db, userId, today, lang);
   } catch (e) {
     return json({ error: 'db_error', message: (e as Error).message }, 500);
   }
-  if (!stats) return json({ error: 'profile_incomplete' }, 400);
+  if (!loaded) return json({ error: 'profile_incomplete' }, 400);
+  const { stats, plan, ctx } = loaded;
 
   // ask the coach
   const client = new Anthropic({ apiKey });
@@ -221,7 +218,8 @@ Deno.serve(async (req) => {
             role: 'user',
             content:
               `Write my weekly review. Reply in ${lang === 'th' ? 'Thai (natural, casual-polite Thai; keep app words like "deep work" in English if that is how they appear in my task list)' : 'English'}.\n\n` +
-              `My numbers:\n${JSON.stringify(stats, null, 2)}`,
+              `My numbers:\n${JSON.stringify(stats, null, 2)}\n\n` +
+              `My plan (ids are for "changes"):\n${JSON.stringify(plan, null, 2)}`,
           },
         ],
       },
@@ -230,7 +228,7 @@ Deno.serve(async (req) => {
     if (res.stop_reason === 'refusal') return json({ error: 'refused' }, 422);
     if (res.stop_reason === 'max_tokens') return json({ error: 'coach_failed', message: 'Answer was cut off.' }, 502);
     const text = res.content.flatMap((b) => (b.type === 'text' ? [b.text] : [])).join('');
-    review = clean(JSON.parse(text));
+    review = clean(JSON.parse(text), ctx);
   } catch (e) {
     if (e instanceof Anthropic.RateLimitError) return json({ error: 'busy' }, 503);
     if (e instanceof Anthropic.AuthenticationError) {
@@ -252,24 +250,15 @@ Deno.serve(async (req) => {
 });
 
 /** Keep only well-formed fields; the database limits title to 200 and note to 2000 characters */
-function clean(raw: Review): Review {
+function clean(raw: Record<string, unknown>, ctx: ChangeContext): Review {
   const str = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
-  const suggestions = (Array.isArray(raw.suggestions) ? raw.suggestions : [])
-    .map((s) => ({
-      title: str(s.title, 120),
-      note: str(s.note, 1000),
-      category: (CATEGORIES as readonly string[]).includes(s.category) ? s.category : 'work',
-      days: [...new Set((Array.isArray(s.days) ? s.days : []).filter((d) => Number.isInteger(d) && d >= 0 && d <= 6))].sort(),
-      reason: str(s.reason, 300),
-    }))
-    .filter((s) => s.title)
-    .slice(0, 3);
   return {
     headline: str(raw.headline, 200),
     summary: str(raw.summary, 1200),
     wins: (Array.isArray(raw.wins) ? raw.wins : []).map((w) => str(w, 300)).filter(Boolean).slice(0, 3),
     focus: str(raw.focus, 300),
-    suggestions,
+    changes: cleanChanges(raw.changes, ctx),
+    suggestions: [],
   };
 }
 
@@ -280,6 +269,8 @@ type Db = ReturnType<typeof createClient<any>>;
 type TaskRow = {
   id: string;
   title: string;
+  start_time: string | null;
+  end_time: string | null;
   category: string;
   days: number[];
   day: string | null;
@@ -292,15 +283,16 @@ type PeriodRow = { id: string; seq: number; title: string; start_date: string; e
 type GoalRow = { id: string; period_id: string; seq: number; title: string; target: number; adjust: number };
 type LogRow = { day: string; habit_id: string };
 type Stats = ReturnType<typeof buildStats>;
+type Loaded = { stats: Stats; plan: ReturnType<typeof planForCoach>; ctx: ChangeContext };
 
 /** Null when the user has no goal date yet (caller answers 400 profile_incomplete) */
-async function loadStats(db: Db, userId: string, today: string, lang: Lang): Promise<Stats | null> {
+async function loadStats(db: Db, userId: string, today: string, lang: Lang): Promise<Loaded | null> {
   const [settings, money, tasks, periods] = await Promise.all([
     db.from('settings').select('*').eq('user_id', userId).maybeSingle(),
     db.from('money_entries').select('day, kind, amount').eq('user_id', userId).order('day', { ascending: true }),
     db
       .from('tasks')
-      .select('id, title, category, days, day, created_at, period_id, period_goal_id')
+      .select('id, title, start_time, end_time, category, days, day, created_at, period_id, period_goal_id')
       .eq('user_id', userId),
     db
       .from('periods')
@@ -336,18 +328,69 @@ async function loadStats(db: Db, userId: string, today: string, lang: Lang): Pro
     .lte('day', today);
   if (logs.error) throw new Error(logs.error.message);
 
-  return buildStats({
+  const taskRows = (tasks.data ?? []) as TaskRow[];
+  const goalRows = (goals.data ?? []) as GoalRow[];
+  const stats = buildStats({
     today,
     lang,
     deadline,
     settings: row,
     money: (money.data ?? []) as MoneyRow[],
-    tasks: (tasks.data ?? []) as TaskRow[],
+    tasks: taskRows,
     logs: (logs.data ?? []) as LogRow[],
     periods: periodRows,
     active,
-    goals: (goals.data ?? []) as GoalRow[],
+    goals: goalRows,
   });
+  // waking hours and blocks, with the same defaults as plan generation
+  const profile = profileFromSettings({ ...row, goal_date: deadline }, null, lang);
+  const wake = profile?.wake ?? '07:00';
+  const bed = profile?.bed ?? '23:00';
+  const blocks = profile?.workBlocks ?? [];
+  const plan = planForCoach({ today, tasks: taskRows, periods: periodRows, goals: goalRows, wake, bed, blocks });
+  const ctx: ChangeContext = {
+    taskIds: plan.tasks.map((t) => t.id),
+    goalIds: plan.goals.map((g) => g.id),
+    wake,
+    bed,
+    blocks,
+  };
+  return { stats, plan, ctx };
+}
+
+/**
+ * What the coach may change: the tasks that are live now (no period or the active period;
+ * one-offs from today on), the active period's goals, and the day's frame. No name or email.
+ */
+function planForCoach(a: {
+  today: string;
+  tasks: TaskRow[];
+  periods: PeriodRow[];
+  goals: GoalRow[];
+  wake: string;
+  bed: string;
+  blocks: ChangeContext['blocks'];
+}) {
+  const periodById = new Map(a.periods.map((p) => [p.id, p]));
+  const live = a.tasks.filter((t) => {
+    const p = t.period_id ? periodById.get(t.period_id) : undefined;
+    if (t.period_id && (!p || periodStatus(p, a.today) !== 'active')) return false;
+    return t.day ? t.day >= a.today : true;
+  });
+  return {
+    wake: a.wake,
+    bed: a.bed,
+    work_study_blocks: a.blocks.map((b) => ({ kind: b.kind, days: b.days, start: b.start, end: b.end })),
+    tasks: live.slice(0, 40).map((t) => ({
+      id: t.id,
+      title: t.title,
+      start: t.start_time,
+      end: t.end_time,
+      days: t.day ? [] : t.days ?? [],
+      once_on: t.day,
+    })),
+    goals: a.goals.map((g) => ({ id: g.id, title: g.title, target: Number(g.target) || 1 })),
+  };
 }
 
 function buildStats(a: {

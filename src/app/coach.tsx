@@ -5,7 +5,7 @@
  *   1. Title + close button
  *   2. CoachIntroCard     before the first review only
  *   3. ReviewView         the latest review:
- *        ReviewSummaryCard → WinsCard → FocusCard → SuggestionCard × N
+ *        ReviewSummaryCard → WinsCard → FocusCard → ChangesCard (old reviews: SuggestionCard × N)
  *   4. AskCoachButton     ask for a new review (Free: "N of 4 left this month"), or
  *      CoachLimitCard     out of reviews: reset date + "Get Plus" (Free) / back tomorrow (Plus fair use)
  *   5. Disclaimer

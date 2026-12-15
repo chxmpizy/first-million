@@ -4,6 +4,7 @@ import type { Lang } from '@/lib/i18n';
 import { addDays, toDay } from '@/lib/date';
 import { supabase } from '@/lib/supabase';
 import type { Task, TaskInput } from '@/lib/tasks';
+import type { PlanChange } from '@shared/changes';
 import { coachAllowance, isPlus, PLUS_DAILY, type Allowance, type Entitlement } from '@shared/limits';
 import type { Habit, Skill } from '@shared/playbooks';
 import type { Block, HHMM } from '@shared/slots';
@@ -449,7 +450,16 @@ export type CoachReview = {
   id: string;
   lang: Lang;
   created_at: string;
-  review: { headline: string; summary: string; wins: string[]; focus: string; suggestions: CoachSuggestion[] };
+  review: {
+    headline: string;
+    summary: string;
+    wins: string[];
+    focus: string;
+    /** old reviews: 3 tasks to add */
+    suggestions?: CoachSuggestion[];
+    /** newer reviews: plan changes to apply (cleaned by the server with cleanChanges) */
+    changes?: PlanChange[];
+  };
   stats: {
     savings?: {
       now_baht: number;

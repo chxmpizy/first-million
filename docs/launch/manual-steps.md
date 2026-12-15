@@ -104,3 +104,22 @@ Checks, with a test user who finished setup:
 - Plus user (insert an `entitlements` row with `plus = true`, `expires_at` in the future): no count is shown; the 11th review in one Bangkok day returns `reason: "plus_daily"` and the screen says when reviews are back. Set `expires_at` in the past: the user is Free again.
 - The review talks about the user's own money goal and goal date, the active plan period and its goals, and (kindly) the bad habits they picked in setup. Check the saved `stats` JSON: it has `active_period`, `bad_habits`, `principles`, and no name or email.
 - Both languages: switch to Thai and check the count, limit card and button text.
+
+## weekly-coach: plan changes (Task 13)
+
+Redeploy the function (it now returns `changes` instead of 3 `suggestions`):
+
+```bash
+npx supabase functions deploy weekly-coach
+```
+
+Device check with a generated plan (iOS and Android):
+
+- Ask for a new review. Under "Suggested plan changes" each change shows its kind (Add task / Move task / Remove task / Change goal target), the task or goal, the new time and days (a moved repeating task lists the days it changes on), and the coach's reason. At most 5 changes.
+- The saved row in `coach_reviews.review` has `changes` (and `suggestions: []`). Every `taskId` / `goalId` in it is one of the user's own ids; times are on :00 / :30 inside waking hours. `stats` holds no task ids, name or email.
+- Untick one change: the button reads "Apply N selected". Tap "Apply all" (or the selected button): a "Plan updated: N applied" note shows for a few seconds and each applied row shows "Applied".
+- **Apply a review's changes and see Today update**: open Today, the added task appears in its slot on its days (source `coach`, `period_id` = the active period), a moved task sits at its new time, a removed task is gone, and a changed goal target shows on Plan. Task reminders follow the new times.
+- Reopen the coach screen: applied changes still show "Applied" and can't be applied twice.
+- Make one change fail (for a review with a move or remove plus another change, delete that task in the Supabase table editor first, then apply all): an alert says which change failed, the changes before it stay applied, nothing after it runs, and the screen matches the database.
+- An older review (from before this change) still shows its "Suggested tasks" cards with "Add to my list".
+- Both languages: switch to Thai and check the change labels, buttons and note.

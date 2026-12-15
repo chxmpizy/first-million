@@ -5,5 +5,6 @@ export { ReviewSummaryCard } from './review-summary-card';
 export { WinsCard } from './wins-card';
 export { FocusCard } from './focus-card';
 export { SuggestionCard } from './suggestion-card';
+export { ChangesCard } from './changes-card';
 export { AskCoachButton } from './ask-coach-button';
 export { CoachLimitCard } from './coach-limit-card';
