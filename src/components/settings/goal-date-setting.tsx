@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { View } from 'react-native';
 
 import { validateGoalDate } from '@/components/onboarding';
@@ -14,11 +14,8 @@ export function GoalDateSetting({ settings }: { settings?: Settings }) {
   const { t } = useI18n();
   const save = useUpdateSettings();
   const current = settings?.goalDate ?? settings?.deadline ?? '';
+  // the parent remounts this card (key) when the saved date changes, so local state starts fresh
   const [day, setDay] = useState(current);
-
-  useEffect(() => {
-    setDay(current);
-  }, [current]);
 
   return (
     <Card>

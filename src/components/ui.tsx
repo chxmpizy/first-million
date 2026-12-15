@@ -163,7 +163,7 @@ export function PressableScale({
   scaleTo?: number;
 }) {
   const s = useSharedValue(1);
-  const a = useAnimatedStyle(() => ({ transform: [{ scale: s.value }] }));
+  const a = useAnimatedStyle(() => ({ transform: [{ scale: s.get() }] }));
   // ค่าที่กำหนดขนาดในแถว/คอลัมน์ต้องอยู่ที่ตัวนอก
   const { flex, alignSelf, flexGrow, flexShrink, flexBasis, ...inner } = StyleSheet.flatten(style) ?? {};
   return (
@@ -171,11 +171,11 @@ export function PressableScale({
       {...rest}
       style={{ flex, alignSelf, flexGrow, flexShrink, flexBasis }}
       onPressIn={(e) => {
-        s.value = withTiming(scaleTo, { duration: 90 });
+        s.set(withTiming(scaleTo, { duration: 90 }));
         onPressIn?.(e);
       }}
       onPressOut={(e) => {
-        s.value = withSpring(1, { damping: 14, stiffness: 260 });
+        s.set(withSpring(1, { damping: 14, stiffness: 260 }));
         onPressOut?.(e);
       }}
       onPress={(e) => {

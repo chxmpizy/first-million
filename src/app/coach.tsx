@@ -44,15 +44,13 @@ export default function CoachScreen() {
   const limit =
     allowance && !allowance.allowed
       ? { reason: allowance.reason, nextAt: allowance.nextAt }
-      : serverLimit && Date.parse(serverLimit.nextAt) > Date.now()
-        ? serverLimit
-        : null;
+      : serverLimit;
 
   function ask() {
     request.mutate(lang, {
       onError: (e) => {
         const err = e instanceof CoachError ? e : new CoachError('network', e.message);
-        if (err.code === 'limit_reached' && err.reason && err.nextAt) {
+        if (err.code === 'limit_reached' && err.reason && err.nextAt && Date.parse(err.nextAt) > Date.now()) {
           setServerLimit({ reason: err.reason, nextAt: err.nextAt });
           return;
         }

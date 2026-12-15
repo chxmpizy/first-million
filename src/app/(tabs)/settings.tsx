@@ -77,7 +77,10 @@ export default function SettingsScreen() {
         onPress={() => router.push('/profile')}
         disabled={!settings.data}
       />
-      <GoalDateSetting settings={settings.data} />
+      <GoalDateSetting
+        key={settings.data?.goalDate ?? settings.data?.deadline ?? ''}
+        settings={settings.data}
+      />
 
       <SectionTitle title={t('tab_plan')} />
       <SettingsRow
