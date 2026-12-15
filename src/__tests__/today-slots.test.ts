@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@jest/globals';
 
-import { busyKindAt, pullNextIn, todaySlots, type Period, type Task } from '@/lib/tasks';
+import { busyKindAt, pullNextIn, todayDate, todaySlots, type Period, type Task } from '@/lib/tasks';
 
 const task = (o: Partial<Task>): Task => ({
   id: 't1',
@@ -53,10 +53,13 @@ describe('todaySlots', () => {
     expect(r.slots.filter((s) => s.taskId === 't1').map((s) => s.index)).toEqual([18, 19]);
   });
   it('wake 08:00 / bed 01:00 puts slot 0 after slot 47', () => {
-    const r = todaySlots({ day, now: at(0, 15), settings: { ...settings, wake: '08:00', bed: '01:00' }, tasks: [], periods: none });
+    // 00:15 the next calendar morning still belongs to this day
+    const r = todaySlots({ day, now: new Date(2026, 0, 8, 0, 15), settings: { ...settings, wake: '08:00', bed: '01:00' }, tasks: [], periods: none });
     const idx = r.slots.map((s) => s.index);
     expect(idx.indexOf(0)).toBeGreaterThan(idx.indexOf(47));
     expect(r.nowIndex).toBe(0);
+    // ...and 00:15 on the day itself belongs to the day before
+    expect(todaySlots({ day, now: at(0, 15), settings: { ...settings, wake: '08:00', bed: '01:00' }, tasks: [], periods: none }).nowIndex).toBeNull();
   });
 });
 
@@ -94,5 +97,38 @@ describe('pullNextIn', () => {
   it('never produces an end past 24:00 (guarded; a later start always keeps the end earlier)', () => {
     const late = task({ id: 'x', start_time: '23:30', end_time: '23:59', ...one });
     expect(pullNextIn([late], at(23, 10), () => false)).toEqual({ id: 'x', start_time: '23:00', end_time: '23:29' });
+  });
+});
+
+describe('todayDate (the date Today shows)', () => {
+  const late = { wake: '08:00', bed: '01:00' };
+  it('before bed after midnight it is still the previous date', () => {
+    expect(todayDate(new Date(2026, 0, 8, 0, 30), late)).toBe('2026-01-07');
+    expect(todayDate(new Date(2026, 0, 8, 0, 59), late)).toBe('2026-01-07');
+  });
+  it('from bed time on (the gap before wake) it is the new date', () => {
+    expect(todayDate(new Date(2026, 0, 8, 1, 0), late)).toBe('2026-01-08');
+    expect(todayDate(new Date(2026, 0, 8, 7, 0), late)).toBe('2026-01-08');
+    expect(todayDate(new Date(2026, 0, 8, 9, 0), late)).toBe('2026-01-08');
+  });
+  it('without a wrap it is the calendar date', () => {
+    expect(todayDate(new Date(2026, 0, 8, 0, 30), { wake: '07:00', bed: '23:00' })).toBe('2026-01-08');
+    expect(todayDate(new Date(2026, 0, 8, 23, 30), { wake: '07:00', bed: '23:00' })).toBe('2026-01-08');
+  });
+  it('crosses month ends', () => {
+    expect(todayDate(new Date(2026, 1, 1, 0, 15), late)).toBe('2026-01-31');
+  });
+});
+
+describe('todaySlots after midnight', () => {
+  it('marks now in the 00:00-01:00 slots of the previous date', () => {
+    const r = todaySlots({
+      day: '2026-01-07',
+      now: new Date(2026, 0, 8, 0, 30),
+      settings: { wake: '08:00', bed: '01:00', workBlocks: [] },
+      tasks: [],
+      periods: none,
+    });
+    expect(r.nowIndex).toBe(1);
   });
 });

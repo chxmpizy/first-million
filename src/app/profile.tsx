@@ -11,7 +11,7 @@ import { useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { DayStep, FlowHeader, HabitsStep, PillButton, StrengthsStep, YouStep } from '@/components/onboarding';
+import { blocksValid, DayStep, FlowHeader, HabitsStep, PillButton, StrengthsStep, YouStep } from '@/components/onboarding';
 import { AppText } from '@/components/ui';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -80,7 +80,7 @@ function ProfileForm({ settings }: { settings: Settings }) {
           <AppText variant="caption" style={{ textAlign: 'center', marginBottom: Spacing.sm }}>
             {t('st_profile_note')}
           </AppText>
-          <PillButton label={t('save')} onPress={onSave} loading={save.isPending} />
+          <PillButton label={t('save')} onPress={onSave} loading={save.isPending} disabled={!blocksValid(blocks)} />
         </View>
       </View>
     </KeyboardAvoidingView>

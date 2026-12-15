@@ -26,6 +26,8 @@ afterEach(() => {
   jest.restoreAllMocks();
 });
 
+const flush = () => new Promise((r) => setTimeout(r, 0));
+
 function pkg(id: string, type: string, product: Record<string, unknown> = {}): Pkg {
   return {
     identifier: id,
@@ -139,14 +141,40 @@ describe('when configured', () => {
     configurePurchases('9a8b7c6d-1e2f-4a3b-8c4d-5e6f7a8b9c0d');
     expect(configure).not.toHaveBeenCalled();
     expect(logIn).toHaveBeenCalledWith('9a8b7c6d-1e2f-4a3b-8c4d-5e6f7a8b9c0d');
+    // ready only once logIn has resolved
+    expect(purchasesReady()).toBe(false);
+    await flush();
     expect(purchasesReady()).toBe(true);
+  });
+
+  test('a failed logIn leaves purchases not ready', async () => {
+    await logOutPurchases();
+    jest.spyOn(Purchases, 'logIn').mockRejectedValueOnce(new Error('offline'));
+    configurePurchases('11111111-1111-4111-8111-111111111111');
+    await flush();
+    expect(purchasesReady()).toBe(false);
+  });
+
+  test('signing out while logIn is in flight never marks the old user ready', async () => {
+    let resolve: () => void = () => {};
+    jest.spyOn(Purchases, 'logIn').mockImplementationOnce(
+      () => new Promise((r) => (resolve = () => r({ customerInfo: {}, created: false } as never))),
+    );
+    configurePurchases('22222222-2222-4222-8222-222222222222');
+    await logOutPurchases();
+    resolve();
+    await flush();
+    expect(purchasesReady()).toBe(false);
   });
 
   test('logOutPurchases swallows RevenueCat errors', async () => {
     jest.spyOn(Purchases, 'logOut').mockRejectedValue(new Error('anonymous'));
+    configurePurchases('9a8b7c6d-1e2f-4a3b-8c4d-5e6f7a8b9c0d');
+    await flush();
     await expect(logOutPurchases()).resolves.toBeUndefined();
     expect(purchasesReady()).toBe(false);
     configurePurchases('9a8b7c6d-1e2f-4a3b-8c4d-5e6f7a8b9c0d');
+    await flush();
   });
 
   test('buyPlus returns true when the plus entitlement is active', async () => {

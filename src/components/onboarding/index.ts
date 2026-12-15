@@ -42,6 +42,8 @@ export {
   DEFAULT_BED,
   MAX_BLOCKS,
   validateGoalDate,
+  blockError,
+  blocksValid,
   REASONS,
   finishFrom,
   type Step,

@@ -35,6 +35,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
   AGES,
+  blocksValid,
   ChoiceStep,
   CommitStep,
   ConsentStep,
@@ -158,7 +159,15 @@ function Flow({ settings, latestSavings }: { settings: Settings; latestSavings: 
 
   const goalOk = !!deadline && validateGoalDate(deadline, toDay());
   const canContinue =
-    step === 'finish' ? goalOk && !finishError : step === 'savings' ? savingsValid : step === 'consent' ? consented : true;
+    step === 'finish'
+      ? goalOk && !finishError
+      : step === 'savings'
+        ? savingsValid
+        : step === 'consent'
+          ? consented
+          : step === 'day'
+            ? blocksValid(blocks)
+            : true;
 
   function done() {
     saveProfile({ focus, ageRange: ageRange[0] ?? null, income: income[0] ?? null });

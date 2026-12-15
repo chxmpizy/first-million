@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@jest/globals';
 
-import { SKIPPABLE, STEPS, validateGoalDate } from '@/components/onboarding/onboarding-config';
+import { SKIPPABLE, STEPS, blockError, blocksValid, validateGoalDate } from '@/components/onboarding/onboarding-config';
 
 describe('onboarding config', () => {
   it('STEPS order', () => {
@@ -23,5 +23,21 @@ describe('onboarding config', () => {
     expect(validateGoalDate('2026-12-16', '2026-12-15')).toBe(true);
     expect(validateGoalDate('2026-12-14', '2026-12-15')).toBe(false);
     expect(validateGoalDate('nope', '2026-12-15')).toBe(false);
+  });
+});
+
+describe('blockError / blocksValid', () => {
+  const ok = { days: [1, 2], start: '09:00', end: '17:00', kind: 'work' } as const;
+  it('accepts a block with days and end after start', () => {
+    expect(blockError({ ...ok, days: [...ok.days] })).toBeNull();
+    expect(blocksValid([])).toBe(true);
+  });
+  it('rejects end at or before start', () => {
+    expect(blockError({ ...ok, days: [1], end: '09:00' })).toBe('end_before_start');
+    expect(blockError({ ...ok, days: [1], start: '22:00', end: '02:00' })).toBe('end_before_start');
+  });
+  it('rejects a block with no days', () => {
+    expect(blockError({ ...ok, days: [] })).toBe('no_days');
+    expect(blocksValid([{ ...ok, days: [1] }, { ...ok, days: [] }])).toBe(false);
   });
 });

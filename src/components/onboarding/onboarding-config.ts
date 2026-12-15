@@ -1,6 +1,7 @@
 import { isValidDay, parseDay, toDay } from '@/lib/date';
 import type { Role } from '@/lib/queries';
 import type { Habit, Skill } from '@shared/playbooks';
+import type { Block } from '@shared/slots';
 
 /** Onboarding screens, in order */
 export type Step =
@@ -93,3 +94,12 @@ export function finishFrom(birthday: string, age: number): string | null {
   if (d.getMonth() !== b.getMonth()) d.setDate(0);
   return toDay(d);
 }
+
+/** A work / study block needs at least one day and must end after it starts (same day, no midnight crossing) */
+export function blockError(b: Block): 'no_days' | 'end_before_start' | null {
+  if (!b.days.length) return 'no_days';
+  if (b.end <= b.start) return 'end_before_start';
+  return null;
+}
+
+export const blocksValid = (blocks: Block[]) => blocks.every((b) => blockError(b) === null);

@@ -1,4 +1,4 @@
-import { parseDay, toDay } from '@/lib/date';
+import { addDays, parseDay, toDay } from '@/lib/date';
 import type { Settings } from '@/lib/queries';
 import type { Category } from '@shared/playbooks';
 import { buildDay, busySlots, fromMin, slotIndexAt, type Block, type DaySlot } from '@shared/slots';
@@ -83,6 +83,16 @@ export function sortTasks(a: Task, b: Task): number {
 export const stepsOf = (note: string) => note.split('\n').map((s) => s.trim()).filter(Boolean);
 
 /**
+ * The date Today shows. When the waking day wraps past midnight (bed earlier than wake, e.g. wake
+ * 08:00, bed 01:00) and the clock is before bed, the user's day is still the previous calendar date.
+ * From bed time on (the gap before wake) it is the new date.
+ */
+export function todayDate(now: Date, s: Pick<Settings, 'wake' | 'bed'>): string {
+  const hm = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+  return s.bed < s.wake && hm < s.bed ? toDay(addDays(now, -1)) : toDay(now);
+}
+
+/**
  * The selected day as 30-minute slots, in waking order (so with bed after midnight the
  * 00:00-bed slots come last). `nowIndex` is the slot index (0-47) of `now`, or null when
  * `day` is not today or `now` is outside waking hours.
@@ -103,7 +113,7 @@ export function todaySlots(a: {
     tasks: a.tasks.filter((x) => occursOn(x, a.day, a.periods)),
   });
   const idx = slotIndexAt(a.now);
-  const isToday = toDay(a.now) === a.day;
+  const isToday = todayDate(a.now, a.settings) === a.day;
   return { slots, nowIndex: isToday && slots.some((s) => s.index === idx) ? idx : null };
 }
 

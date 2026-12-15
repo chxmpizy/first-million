@@ -9,7 +9,7 @@ import { useI18n } from '@/lib/i18n';
 import { hhmm } from '@/lib/reminders';
 import type { Block, HHMM } from '@shared/slots';
 
-import { MAX_BLOCKS } from './onboarding-config';
+import { blockError, MAX_BLOCKS } from './onboarding-config';
 import { PillButton } from './pill';
 import { StepBody } from './step-body';
 import { TimeWheel } from './time-wheel';
@@ -91,6 +91,7 @@ function TimeCard({ label, value, onChange }: { label: string; value: HHMM; onCh
 function BlockCard({ block, onChange, onRemove }: { block: Block; onChange: (p: Partial<Block>) => void; onRemove: () => void }) {
   const c = useTheme();
   const { t, weekday } = useI18n();
+  const problem = blockError(block);
   const toggle = (d: number) =>
     onChange({ days: block.days.includes(d) ? block.days.filter((x) => x !== d) : [...block.days, d] });
   return (
@@ -122,6 +123,11 @@ function BlockCard({ block, onChange, onRemove }: { block: Block; onChange: (p: 
       </View>
       <TimeCard label={t('block_from')} value={block.start} onChange={(start) => onChange({ start })} />
       <TimeCard label={t('block_to')} value={block.end} onChange={(end) => onChange({ end })} />
+      {problem ? (
+        <AppText variant="caption" color={c.danger} style={{ textAlign: 'center' }}>
+          {problem === 'no_days' ? t('block_err_days') : t('block_err_time')}
+        </AppText>
+      ) : null}
       <PillButton tone="plain" label={t('block_remove')} onPress={onRemove} />
     </View>
   );

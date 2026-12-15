@@ -32,7 +32,7 @@ import { addDays, parseDay, toDay } from '@/lib/date';
 import { useI18n } from '@/lib/i18n';
 import { usePeriodMap } from '@/lib/plan-queries';
 import { useDeleteTask, useHabitLogs, useSaveTask, useSettings, useTasks, useToggleHabit } from '@/lib/queries';
-import { durationMin, occursOn, pullNextIn, sortTasks, todaySlots, type Task } from '@/lib/tasks';
+import { durationMin, occursOn, pullNextIn, sortTasks, todayDate, todaySlots, type Task } from '@/lib/tasks';
 
 const HISTORY_DAYS = 21;
 
@@ -47,19 +47,25 @@ export default function TodayScreen() {
     return () => clearInterval(id);
   }, []);
 
+  const settings = useSettings();
   const now = new Date();
-  const today = toDay(now);
-  const since = toDay(addDays(now, -(HISTORY_DAYS - 1)));
-  const history = Array.from({ length: HISTORY_DAYS }, (_, i) => toDay(addDays(now, i - (HISTORY_DAYS - 1))));
+  const daySettings = settings.data ?? { wake: '07:00', bed: '23:00', workBlocks: [] };
+  // after midnight but before bed (wake 08:00, bed 01:00 at 00:30) the user's day is still yesterday
+  const today = todayDate(now, daySettings);
+  const afterMidnight = today !== toDay(now);
+  const base = parseDay(today);
+  const since = toDay(addDays(base, -(HISTORY_DAYS - 1)));
+  const history = Array.from({ length: HISTORY_DAYS }, (_, i) => toDay(addDays(base, i - (HISTORY_DAYS - 1))));
 
   // this week, Monday to Sunday
-  const monday = addDays(now, -((now.getDay() + 6) % 7));
+  const monday = addDays(base, -((base.getDay() + 6) % 7));
   const week = Array.from({ length: 7 }, (_, i) => addDays(monday, i));
-  const [selected, setSelected] = useState(today);
+  // null = follow today (it moves with the clock and once settings load)
+  const [picked, setSelected] = useState<string | null>(null);
+  const selected = picked ?? today;
 
   const tasks = useTasks();
   const periodMap = usePeriodMap();
-  const settings = useSettings();
   const logs = useHabitLogs(since);
   const toggle = useToggleHabit(since);
   const del = useDeleteTask();
@@ -79,12 +85,13 @@ export default function TodayScreen() {
   const { slots, nowIndex } = todaySlots({
     day: selected,
     now,
-    settings: settings.data ?? { wake: '07:00', bed: '23:00', workBlocks: [] },
+    settings: daySettings,
     tasks: dayTasks,
     periods: periodMap,
   });
   const untimed = dayTasks.filter((x) => !x.start_time || !x.end_time);
-  const pull = isTodaySel ? pullNextIn(dayTasks, now, (x) => isDone(selected, x)) : null;
+  // pulling works on clock times within one calendar day, so not in the after-midnight part of a day
+  const pull = isTodaySel && !afterMidnight ? pullNextIn(dayTasks, now, (x) => isDone(selected, x)) : null;
   const onPull = () => {
     const task = pull && dayTasks.find((x) => x.id === pull.id);
     if (!pull || !task) return;
@@ -140,7 +147,7 @@ export default function TodayScreen() {
 
       <SummaryTiles selected={selected} isToday={isToday} doneCount={doneCount} total={dayTasks.length} focusMin={focusMin} />
 
-      <HistoryCard bars={bars} rate={rate} streak={streak} selected={selected} from={parseDay(history[0])} to={now} />
+      <HistoryCard bars={bars} rate={rate} streak={streak} selected={selected} from={parseDay(history[0])} to={base} />
 
       <AutoReview />
       <CoachCard index={4} />

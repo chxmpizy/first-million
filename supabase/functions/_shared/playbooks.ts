@@ -71,7 +71,7 @@ const EVERY_DAY = [0, 1, 2, 3, 4, 5, 6];
 const GUARDRAILS: Record<Habit, TaskTemplate[]> = {
   dopamine: [
     task('life', WEEKDAYS, 30,
-      x('Phone outside the room during deep work', 'วางมือถือไว้นอกห้องระหว่าง deep work'),
+      x('Put your phone outside the room during deep work', 'วางมือถือไว้นอกห้องระหว่าง deep work'),
       x('Put the phone in another room before your first focus block. Turn on Do Not Disturb.',
         'ก่อนเริ่มบล็อกงานแรก เอามือถือไปไว้อีกห้อง และเปิดโหมดห้ามรบกวน')),
     task('life', EVERY_DAY, 30,
@@ -276,13 +276,13 @@ const SERVICE_FIRST: Playbook = {
           x('Keep the first job small and fast, then close it as paid work.',
             'ทำงานแรกให้เล็กและเร็ว แล้วปิดเป็นงานที่ได้เงิน')),
         pt(null, 'life', [6], 30,
-          x('Review why past projects stalled halfway', 'ทบทวนว่าที่ผ่านมาเลิกกลางทางเพราะอะไร'),
-          x('Write the top two reasons and one rule that stops each from happening again.',
-            'เขียนเหตุผลหลัก 2 ข้อ และกฎ 1 ข้อที่จะกันไม่ให้เกิดซ้ำ')),
+          x('Plan how to keep this project going', 'วางแผนให้โปรเจกต์นี้ไปต่อได้'),
+          x('Write the two things most likely to stall you this month and one rule that handles each.',
+            'เขียน 2 อย่างที่อาจทำให้หยุดกลางทางในเดือนนี้ และกฎ 1 ข้อที่รับมือแต่ละอย่าง')),
         pt(null, 'life', [0], 30,
           x('Open a separate savings account', 'เปิดบัญชีเงินเก็บแยก'),
-          x('Keep savings away from spending money. Write down any debts you need to clear first.',
-            'แยกเงินเก็บออกจากเงินใช้ และเขียนหนี้ที่ต้องปิดก่อนไว้ให้ครบ')),
+          x('Keep savings away from spending money so your progress is easy to see.',
+            'แยกเงินเก็บออกจากเงินใช้ จะได้เห็นความคืบหน้าชัดเจน')),
       ],
     },
     {

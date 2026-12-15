@@ -49,6 +49,8 @@ function isExpoGo(): boolean {
 let sdkConfigured = false;
 /** The signed-in user RevenueCat is set up for; null = not ready (no key, or signed out) */
 let configuredFor: string | null = null;
+/** A user whose Purchases.logIn is still in flight */
+let pendingFor: string | null = null;
 const listeners = new Set<() => void>();
 
 function setConfigured(id: string | null) {
@@ -66,7 +68,7 @@ export function purchasesReady(): boolean {
  * No-op without an API key, in Expo Go and on web. A different user later logs in on the same instance.
  */
 export function configurePurchases(userId: string): void {
-  if (!userId || configuredFor === userId) return;
+  if (!userId || configuredFor === userId || pendingFor === userId) return;
   // read each variable by its full name so Expo inlines it at build time
   const key = rcApiKey(Platform.OS, {
     ios: process.env.EXPO_PUBLIC_RC_IOS_KEY,
@@ -77,8 +79,22 @@ export function configurePurchases(userId: string): void {
     if (!sdkConfigured) {
       Purchases.configure({ apiKey: key, appUserID: userId });
       sdkConfigured = true;
-    } else Purchases.logIn(userId).catch(() => {});
-    setConfigured(userId);
+      setConfigured(userId);
+      return;
+    }
+    // ready only once RevenueCat has switched to this user (a failed logIn leaves purchases unavailable;
+    // a sign-out meanwhile clears pendingFor, so the old user is never marked ready)
+    pendingFor = userId;
+    Purchases.logIn(userId).then(
+      () => {
+        if (pendingFor !== userId) return;
+        pendingFor = null;
+        setConfigured(userId);
+      },
+      () => {
+        if (pendingFor === userId) pendingFor = null;
+      },
+    );
   } catch {
     // a missing native module (or a bad key) must never crash the app: purchases stay unavailable
   }
@@ -89,6 +105,7 @@ export function configurePurchases(userId: string): void {
  * phone never sees their customer info. No-op when RevenueCat isn't set up; never throws.
  */
 export async function logOutPurchases(): Promise<void> {
+  pendingFor = null;
   if (!sdkConfigured || configuredFor === null) return;
   setConfigured(null);
   try {
