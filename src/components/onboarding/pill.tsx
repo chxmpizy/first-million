@@ -1,9 +1,9 @@
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
-import Animated, { FadeIn, LinearTransition } from 'react-native-reanimated';
+import { ActivityIndicator, StyleSheet, View } from "react-native";
+import Animated, { FadeIn, LinearTransition } from "react-native-reanimated";
 
-import { AppText, PressableScale } from '@/components/ui';
-import { Spacing } from '@/constants/theme';
-import { useTheme } from '@/hooks/use-theme';
+import { AppText, PressableScale } from "@/components/ui";
+import { Spacing } from "@/constants/theme";
+import { useTheme } from "@/hooks/use-theme";
 
 /**
  * Full-width answer pill. White when off, solid black when picked.
@@ -32,26 +32,39 @@ export function PillOption({
         haptic
         scaleTo={0.98}
         onPress={onPress}
-        accessibilityRole={multi ? 'checkbox' : 'radio'}
+        accessibilityRole={multi ? "checkbox" : "radio"}
         accessibilityState={multi ? { checked: selected } : { selected }}
         aria-checked={selected}
         style={[
           styles.pill,
           open && styles.open,
           { backgroundColor: selected ? c.primary : c.surface },
-        ]}>
-        <AppText weight="medium" color={selected ? c.onPrimary : c.text} style={styles.center}>
+        ]}
+      >
+        <AppText
+          weight="medium"
+          color={selected ? c.onPrimary : c.text}
+          style={styles.center}
+        >
           {label}
         </AppText>
         {open ? (
           <Animated.View entering={FadeIn.duration(220)}>
             {detail ? (
-              <AppText variant="caption" color={c.onPrimary} style={[styles.center, { marginTop: 4, opacity: 0.85 }]}>
+              <AppText
+                variant="caption"
+                color={c.onPrimary}
+                style={[styles.center, { marginTop: 4, opacity: 0.85 }]}
+              >
                 {detail}
               </AppText>
             ) : null}
             {meta ? (
-              <AppText variant="label" color={c.onPrimary} style={[styles.center, { marginTop: 4, opacity: 0.6 }]}>
+              <AppText
+                variant="label"
+                color={c.onPrimary}
+                style={[styles.center, { marginTop: 4, opacity: 0.6 }]}
+              >
                 {meta}
               </AppText>
             ) : null}
@@ -68,27 +81,38 @@ export function PillButton({
   onPress,
   disabled,
   loading,
-  tone = 'primary',
+  tone = "primary",
 }: {
   label: string;
   onPress: () => void;
   disabled?: boolean;
   loading?: boolean;
-  tone?: 'primary' | 'plain';
+  tone?: "primary" | "plain";
 }) {
   const c = useTheme();
-  const plain = tone === 'plain';
+  const plain = tone === "plain";
   return (
     <PressableScale
       haptic
       accessibilityRole="button"
       disabled={disabled || loading}
       onPress={onPress}
-      style={[styles.button, { backgroundColor: plain ? 'transparent' : c.primary, opacity: disabled ? 0.35 : 1 }]}>
+      style={[
+        styles.button,
+        {
+          backgroundColor: plain ? "transparent" : c.primary,
+          opacity: disabled ? 0.35 : 1,
+        },
+      ]}
+    >
       {loading ? (
         <ActivityIndicator color={plain ? c.text : c.onPrimary} />
       ) : (
-        <AppText weight="medium" color={plain ? c.textSecondary : c.onPrimary} style={{ fontSize: 17 }}>
+        <AppText
+          weight="medium"
+          color={plain ? c.textSecondary : c.onPrimary}
+          style={{ fontSize: 17 }}
+        >
           {label}
         </AppText>
       )}
@@ -113,16 +137,16 @@ const styles = StyleSheet.create({
     borderRadius: 31,
     paddingHorizontal: Spacing.xl,
     paddingVertical: Spacing.md,
-    justifyContent: 'center',
+    justifyContent: "center",
   },
   open: { borderRadius: 26, paddingVertical: Spacing.lg },
-  center: { textAlign: 'center' },
+  center: { textAlign: "center" },
   button: {
     height: 58,
     borderRadius: 29,
-    alignItems: 'center',
-    justifyContent: 'center',
-    width: '88%',
-    alignSelf: 'center',
+    alignItems: "center",
+    justifyContent: "center",
+    width: "88px",
+    alignSelf: "center",
   },
 });

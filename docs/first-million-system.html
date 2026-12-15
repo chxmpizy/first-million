@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>First Million system</title>
+<meta name="claude:search" content="A one-page system overview for a habit and planning app that turns a money goal into periods, goals and 30-minute daily slots with a weekly AI coach. It covers why people need it, how a plan is built, the architecture diagram, free and paid tiers, privacy and an App Store launch and revenue plan. Reads like a startup product brief with diagrams.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=IBM+Plex+Sans+Thai:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#E9EAED,#0E0E10);--sf:light-dark(#F8F8F9,#1B1B1E);--mu:light-dark(#DEDFE3,#2A2A2E);
+--ink:light-dark(#161618,#F3F3F5);--ink2:light-dark(#6D6E74,#9A9BA2);--bd:light-dark(#D3D4D9,#2E2E33);
+--inv:#26262A;--acc:#A8CBF3;--accs:light-dark(#D6E6F8,#22303F);--ok:light-dark(#2F8F4E,#7FD69A);
+--deep:#A8CBF3;--client:#F5C9AE;--work:#C8E6B5;--study:#D7CCF4;--health:#B9E4DD;--life:#E7E0D2}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,"IBM Plex Sans Thai",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,64px);padding-inline:max(5vw,16px)}
+.in{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(34px,5vw,52px);line-height:1.05;margin:0 0 16px;font-weight:700;letter-spacing:-.02em}
+h2{font-size:clamp(26px,3.4vw,36px);line-height:1.1;margin:0 0 10px;font-weight:700;letter-spacing:-.01em}
+h3{font-size:18px;margin:0 0 6px}
+p{margin:0 0 12px;max-width:68ch}
+.lead{font-size:18px;color:var(--ink2)}
+.muted{color:var(--ink2)}
+small,.cap{font-size:13px;color:var(--ink2)}
+nav.scroll{display:flex;gap:6px;padding:10px max(5vw,16px);background:var(--sf);border-bottom:1px solid var(--bd);white-space:nowrap}
+nav a{flex:none;color:var(--ink);text-decoration:none;font-size:14px;padding:8px 12px;border-radius:999px;background:var(--mu)}
+nav a:focus-visible,nav a:hover{background:var(--acc);color:#14243A;outline:none}
+.scroll{overflow-x:auto}
+/* hero */
+.hero{background:var(--inv);color:#fff}
+.hero .in{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:clamp(24px,4vw,56px);align-items:center}
+.hero .lead{color:#A3A4AB}
+.hero .pill{display:inline-block;background:var(--acc);color:#14243A;border-radius:999px;padding:4px 12px;font-size:13px;font-weight:600;margin-bottom:16px}
+.loop{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:22px}
+.loop div{background:#38383D;border-radius:18px;padding:14px}
+.loop b{display:block;color:var(--acc);font-size:13px;font-weight:600}
+.loop span{font-size:15px}
+.phone{justify-self:center;width:min(340px,100%);background:#0E0E10;border-radius:44px;padding:14px;box-shadow:0 30px 60px #0008,inset 0 0 0 2px #3a3a40}
+.scr{background:#E9EAED;color:#161618;border-radius:32px;padding:18px 14px 20px}
+.scr .top{display:flex;justify-content:space-between;font-size:13px;color:#6D6E74;margin-bottom:6px}
+.scr h4{margin:0 0 10px;font-size:22px}
+.now{background:#26262A;color:#fff;border-radius:18px;padding:12px 14px;margin-bottom:10px}
+.now small{color:#A3A4AB}
+.slot{display:grid;grid-template-columns:44px minmax(0,1fr);gap:8px;align-items:stretch;margin-bottom:4px;font-size:13px}
+.slot time{color:#6D6E74;padding-top:6px}
+.slot div{border-radius:12px;padding:6px 10px;color:#14243A}
+.slot .free{background:transparent;border:1px dashed #C4C5CB;color:#8a8b91}
+.coachline{margin-top:10px;background:#F8F8F9;border-radius:14px;padding:10px 12px;font-size:13px}
+/* sections */
+.alt{background:var(--sf)}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:24px}
+.card{background:var(--sf);border-radius:24px;padding:20px}
+.alt .card{background:var(--bg)}
+.q{font-size:13px;color:var(--ink2);font-family:"IBM Plex Sans Thai",Inter,sans-serif}
+.rows{margin-top:20px;border-top:1px solid var(--bd)}
+.row{display:grid;grid-template-columns:minmax(0,1fr) 28px minmax(0,1.4fr);gap:14px;padding:14px 0;border-bottom:1px solid var(--bd);align-items:start}
+.row .ar{color:var(--ink2);text-align:center}
+.row b{display:block}
+.steps{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin-top:24px;counter-reset:s}
+.step{background:var(--sf);border-radius:20px;padding:16px;position:relative}
+.step .tag{display:inline-block;font-size:12px;font-weight:600;background:var(--accs);border-radius:999px;padding:2px 10px;margin-bottom:8px}
+.step ul{margin:6px 0 0;padding-left:18px;font-size:14px;color:var(--ink2)}
+.step.hot{background:var(--inv);color:#fff}
+.step.hot ul{color:#A3A4AB}
+.step.hot .tag{background:var(--acc);color:#14243A}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.chips span{font-size:13px;background:var(--mu);border-radius:999px;padding:3px 10px}
+figure{margin:24px 0 0;background:var(--sf);border-radius:28px;padding:clamp(12px,3vw,28px)}
+figure .scroll svg{display:block;min-width:720px;width:100%;height:auto}
+figcaption{font-size:14px;color:var(--ink2);margin-top:12px}
+svg text{font:13px Inter,sans-serif;fill:currentColor}
+svg .t{font-weight:600;font-size:14px}
+svg .s{fill:var(--ink2);font-size:12px}
+.tiers{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:24px}
+.tier{border-radius:28px;padding:24px;background:var(--sf)}
+.tier.plus{background:var(--inv);color:#fff}
+.tier .price{font-size:40px;font-weight:700;line-height:1.1;margin:6px 0 4px}
+.tier ul{list-style:none;padding:0;margin:16px 0 0}
+.tier li{padding:8px 0;border-top:1px solid var(--bd);font-size:15px}
+.tier.plus li{border-color:#38383D}
+.tier li b{color:var(--ok)}
+.tier.plus li b{color:var(--acc)}
+.tl{margin-top:24px;display:grid;gap:10px}
+.tlr{display:grid;grid-template-columns:150px minmax(0,1fr);gap:14px;align-items:center}
+.bar{height:44px;border-radius:14px;display:flex;align-items:center;padding:0 14px;font-size:14px;font-weight:600;color:#14243A;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.list{columns:2;column-gap:32px;margin:14px 0 0;padding-left:20px}
+.list li{break-inside:avoid;margin-bottom:8px}
+.big{font-size:clamp(34px,5vw,48px);font-weight:700;line-height:1}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:20px}
+.kpi{background:var(--sf);border-radius:20px;padding:16px}
+.alt .kpi{background:var(--bg)}
+.kpi b{display:block;font-size:15px}
+.kpi span{font-size:13px;color:var(--ink2)}
+.warn{border-left:4px solid var(--client);background:var(--sf);padding:14px 16px;border-radius:0 16px 16px 0;margin-top:16px}
+footer{font-size:13px;color:var(--ink2)}
+@media(max-width:900px){.hero .in{grid-template-columns:minmax(0,1fr)}.steps{grid-template-columns:repeat(2,minmax(0,1fr))}.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:640px){.grid3,.tiers{grid-template-columns:minmax(0,1fr)}.steps{grid-template-columns:minmax(0,1fr)}.row{grid-template-columns:minmax(0,1fr)}.row .ar{display:none}.list{columns:1}.tlr{grid-template-columns:minmax(0,1fr)}.loop{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+
+<section class="band hero">
+  <div class="in">
+    <div>
+      <span class="pill">System design · draft · 15 Dec 2026</span>
+      <h1>First Million turns a money goal into what you do in the next 30 minutes</h1>
+      <p class="lead">Proven paths from people who made it, fitted to your money, skills, time and bad habits. They become goals for each period, tasks in your 48 half-hour slots, and a weekly coach that keeps you on track.</p>
+      <div class="loop">
+        <div><b>1 · Tell us where you are</b><span>Money, day, strengths, honest habits</span></div>
+        <div><b>2 · Get your plan</b><span>Periods → goals → daily slots</span></div>
+        <div><b>3 · Do the slot you're in</b><span>Today shows "now", not a vague goal</span></div>
+        <div><b>4 · Coach every week</b><span>Wins, one focus, plan changes in one tap</span></div>
+      </div>
+    </div>
+    <div class="phone" role="img" aria-label="Today screen showing the current half-hour slot and the day's tasks in 30-minute slots">
+      <div class="scr">
+        <div class="top"><span>Tue 15 Dec</span><span>Day 12 in a row</span></div>
+        <h4>Today</h4>
+        <div class="now"><small>Now · 09:00–09:30</small><div><b>Send 5 client DMs</b></div><small>Goal: 5 client DMs (3/5) · 14–20 Dec</small></div>
+        <div id="slots"></div>
+        <div class="coachline"><b>Coach:</b> DMs before TikTok. Your best days started with outreach.</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<nav class="scroll" aria-label="Sections">
+  <a href="#why">Why</a><a href="#plan">How a plan is made</a><a href="#system">System</a><a href="#data">Data</a><a href="#tiers">Free and Plus</a><a href="#privacy">Privacy</a><a href="#launch">Launch</a><a href="#money">Making money</a>
+</nav>
+
+<section class="band" id="why">
+  <div class="in">
+    <h2>People don't lack information. They lack the step from "someone got rich" to "what I do at 9:00"</h2>
+    <p class="lead">Who it's for: people who want to make money but don't know where to start. The first users are likely Thai students, interns, young employees and early freelancers with a skill and no system.</p>
+    <div class="grid3">
+      <div class="card"><div class="q">ต้องทำอะไร · ทำยังไง</div><h3>What do I do, and how?</h3><p class="muted">They jump between ideas because nothing tells them which path fits their skills and time.</p></div>
+      <div class="card"><div class="q">แนวคิดแบบไหนจะทำให้สำเร็จ</div><h3>What mindset works?</h3><p class="muted">Success stories inspire for a day, then fade. The principles never become habits.</p></div>
+      <div class="card"><div class="q">แต่ละวันต้องทำอะไร</div><h3>What do I do today?</h3><p class="muted">"฿1M" is too far away to act on. Bad habits fill the day, and nobody notices a lost week.</p></div>
+    </div>
+    <div class="rows">
+      <div class="row"><div><b>"What should I do?"</b><span class="muted">no path</span></div><div class="ar">→</div><div>A <b>playbook</b> for your strongest skill, based on how successful people started (sell a service before building a product).</div></div>
+      <div class="row"><div><b>"How do I do it?"</b><span class="muted">no steps</span></div><div class="ar">→</div><div><b>Periods with goals:</b> 14–20 Dec, 5 client DMs, scaffold an app, find a real problem. 1–15 Jan 2027, first client, first ฿10k.</div></div>
+      <div class="row"><div><b>"What do I do today?"</b><span class="muted">too far away</span></div><div class="ar">→</div><div><b>48 half-hour slots</b> from wake to bed. Tasks only go where you're actually free.</div></div>
+      <div class="row"><div><b>Bad habits</b><span class="muted">cheap dopamine, excuses, procrastination</span></div><div class="ar">→</div><div><b>Guardrails</b> built into the day: phone outside the room, "just start for 25 min", small early wins for low confidence.</div></div>
+      <div class="row"><div><b>Nobody checks</b><span class="muted">weeks slip by</span></div><div class="ar">→</div><div><b>Weekly AI coach:</b> reads your week, names the habit, suggests changes you apply in one tap.</div></div>
+      <div class="row"><div><b>No proof of progress</b></div><div class="ar">→</div><div><b>Money log, goal progress and streaks</b> toward your goal.</div></div>
+    </div>
+    <p class="warn"><b>The promise is a plan and structure, never guaranteed income.</b> Apple rejects misleading financial claims, and trust is the brand.</p>
+  </div>
+</section>
+
+<section class="band alt" id="plan">
+  <div class="in">
+    <h2>The plan is your data plus a proven playbook, fitted by AI once, then tuned every week</h2>
+    <p class="lead">Setup takes about 3 minutes. Everything after it is normal, editable data.</p>
+    <div class="steps">
+      <div class="step"><span class="tag">Setup</span><h3>Your data</h3><ul><li>Name, role, age, email</li><li>Income, balance, money goal, goal date</li><li>Wake, bed, study/work hours</li><li>Strengths</li><li>Bad habits</li><li>Consent</li></ul></div>
+      <div class="step"><span class="tag">Content</span><h3>Playbook</h3><ul><li>Picked by strength</li><li>Principles from people who made it</li><li>Period templates</li><li>Guardrails per habit</li></ul><div class="chips"><span>AI services</span><span>Coding</span><span>Content</span><span>Writing</span></div></div>
+      <div class="step hot"><span class="tag">generate-plan</span><h3>AI fits it</h3><ul><li>Claude Sonnet, once</li><li>Strict JSON output</li><li>Checked: :00/:30, in waking hours, no overlaps, winnable load</li><li>Falls back to the plain playbook</li></ul></div>
+      <div class="step"><span class="tag">Your plan</span><h3>Periods → goals → slots</h3><ul><li>Periods with dates and money targets</li><li>Goals per period</li><li>Weekly tasks in 30-min slots</li></ul></div>
+      <div class="step"><span class="tag">Every week</span><h3>Coach</h3><ul><li>Claude Haiku</li><li>Wins, one focus, changes</li><li>One-tap apply</li><li>Plus: re-tune anytime</li></ul></div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="system">
+  <div class="in">
+    <h2>Keep the stack you built: Expo app, Supabase, Claude in server functions, plus RevenueCat</h2>
+    <p class="lead">AI and payment keys live only on the server. The app can only read and write its own rows.</p>
+    <figure>
+      <div class="scroll">
+      <svg viewBox="0 0 960 470" role="img" aria-label="Architecture: the mobile app talks to Supabase Auth, Postgres and four Edge Functions; two functions call Claude; RevenueCat sends subscription events to a webhook function">
+        <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker></defs>
+        <g fill="none" stroke="currentColor" stroke-width="1.5">
+          <rect x="20" y="150" width="200" height="170" rx="22"/>
+          <rect x="320" y="20" width="330" height="430" rx="26" stroke-dasharray="5 5"/>
+          <rect x="345" y="60" width="280" height="50" rx="14"/>
+          <rect x="345" y="125" width="280" height="80" rx="14"/>
+          <rect x="345" y="225" width="280" height="44" rx="14" fill="var(--acc)" fill-opacity=".35"/>
+          <rect x="345" y="279" width="280" height="44" rx="14" fill="var(--acc)" fill-opacity=".35"/>
+          <rect x="345" y="333" width="280" height="44" rx="14"/>
+          <rect x="345" y="387" width="280" height="44" rx="14"/>
+          <rect x="750" y="230" width="190" height="80" rx="18"/>
+          <rect x="750" y="340" width="190" height="70" rx="18"/>
+        </g>
+        <text x="40" y="180" class="t">Mobile app</text>
+        <text x="40" y="202" class="s">iOS + Android · Expo SDK 58</text>
+        <text x="40" y="228">Today · Plan · Coach · Money</text>
+        <text x="40" y="250">TanStack Query cache</text>
+        <text x="40" y="272">RevenueCat SDK</text>
+        <text x="40" y="294">Local reminders</text>
+        <text x="340" y="45" class="t">Supabase</text>
+        <text x="365" y="90">Auth · email + Sign in with Apple</text>
+        <text x="365" y="150" class="t">Postgres + RLS</text>
+        <text x="365" y="172" class="s">settings/profile · periods · period_goals</text>
+        <text x="365" y="190" class="s">tasks · money · coach_reviews · entitlements</text>
+        <text x="365" y="252">generate-plan</text>
+        <text x="365" y="306">weekly-coach</text>
+        <text x="365" y="360">revenuecat-webhook</text>
+        <text x="365" y="414">delete-account</text>
+        <text x="770" y="262" class="t">Claude API</text>
+        <text x="770" y="284" class="s">Sonnet: plan · Haiku: coach</text>
+        <text x="770" y="370" class="t">RevenueCat</text>
+        <text x="770" y="392" class="s">App Store + Google Play</text>
+        <g stroke="currentColor" stroke-width="1.5" fill="none" marker-end="url(#ah)">
+          <path d="M220 175 L343 88"/>
+          <path d="M220 205 L343 165"/>
+          <path d="M220 245 L343 247"/>
+          <path d="M220 275 L343 301"/>
+          <path d="M625 247 L748 262"/>
+          <path d="M625 301 L748 284"/>
+          <path d="M748 375 L627 357"/>
+          <path d="M120 320 C120 460 700 460 790 412"/>
+          <path d="M490 225 L490 207"/>
+        </g>
+        <text x="250" y="120" class="s">sign in</text>
+        <text x="245" y="178" class="s">own rows</text>
+        <text x="240" y="238" class="s">build plan</text>
+        <text x="236" y="306" class="s">ask review</text>
+        <text x="652" y="240" class="s">profile + playbook</text>
+        <text x="660" y="312" class="s">week stats</text>
+        <text x="655" y="384" class="s">events</text>
+        <text x="420" y="455" class="s">purchase · restore</text>
+        <text x="500" y="219" class="s">writes rows</text>
+      </svg>
+      </div>
+      <figcaption>The app never holds an AI or payment key. Plan generation and coaching run in Edge Functions that read the profile from the database and write the results back. RevenueCat tells Supabase who is on Plus, so limits are checked on the server.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="band alt" id="data">
+  <div class="in">
+    <h2>Three new tables and a fuller profile carry the public version</h2>
+    <div class="grid3">
+      <div class="card"><h3>settings → profile</h3><p class="muted">display name, role, wake/bed time, work blocks, skills, bad habits, income, balance, money goal, goal date, playbook id, consent version and date.</p></div>
+      <div class="card"><h3>periods + period_goals <small>new</small></h3><p class="muted">Date range, title, money target, status. Goals have a target count and progress ("5 client DMs, 3/5"). Tasks link to a goal.</p></div>
+      <div class="card"><h3>entitlements <small>new</small></h3><p class="muted">plus, product, expires_at. Written only by the RevenueCat webhook, read by the app and the coach limit.</p></div>
+    </div>
+    <p class="cap" style="margin-top:16px">Kept as they are: tasks (gains period_goal_id and source), habit_logs, money_entries, checks, coach_reviews. The 48 slots are computed from tasks + work blocks + wake/bed, with no extra table. The founder's personal roadmap stops showing to users and moves into the founder's own account.</p>
+  </div>
+</section>
+
+<section class="band" id="tiers">
+  <div class="in">
+    <h2>Everyone gets the full plan. Plus buys unlimited coaching</h2>
+    <p class="lead">People feel the plan working before they're asked to pay. That's better for ratings and word of mouth.</p>
+    <div class="tiers">
+      <div class="tier"><h3>Free</h3><div class="price">฿0</div>
+        <ul><li><b>✓</b> Personal plan from setup</li><li><b>✓</b> Today slots, Plan, Money, streaks, reminders</li><li><b>4</b> coach reviews a month (proposed)</li><li><b>✓</b> Apply coach changes</li><li>Re-tune plan: once, at setup</li></ul></div>
+      <div class="tier plus"><h3>Plus</h3><div class="price">฿99<small style="color:#A3A4AB"> / month</small></div><small style="color:#A3A4AB">or ฿790 / year (about 33% off), 7-day trial on yearly (proposed)</small>
+        <ul><li><b>✓</b> Everything in Free</li><li><b>Unlimited</b> coach reviews (quiet fair-use cap)</li><li><b>✓</b> Re-tune the whole plan anytime</li></ul></div>
+    </div>
+  </div>
+</section>
+
+<section class="band alt" id="privacy">
+  <div class="in">
+    <h2>You'll hold people's money and habit data, so privacy is a launch requirement</h2>
+    <ul class="list">
+      <li><b>Privacy Policy + Terms</b> on a public URL, written for Thailand's PDPA, linked in the app and the store</li>
+      <li><b>Consent screen</b> before the plan: says answers go to an AI service to build it. Version and date stored</li>
+      <li><b>Delete account</b> inside the app (Apple requires it). All rows cascade, RevenueCat data removed</li>
+      <li><b>Send the AI only what the plan needs</b>: no name, an age range is enough</li>
+      <li><b>RLS on every table</b>. Keys only in server secrets, no personal data in logs</li>
+      <li><b>App Store privacy label and Play Data safety</b>: contact info, financial info, user content, purchases. No tracking, no ad SDKs</li>
+      <li>Processors listed: Supabase, Anthropic, RevenueCat, Apple and Google</li>
+    </ul>
+  </div>
+</section>
+
+<section class="band" id="launch">
+  <div class="in">
+    <h2>About 6–8 weeks from personal app to public launch</h2>
+    <p class="lead">Rough estimate for one person building part time. The playbooks are the founder's most important work.</p>
+    <div class="tl" id="tl"></div>
+    <div class="kpis">
+      <div class="kpi"><b>Apple Developer</b><span>US$99 / year</span></div>
+      <div class="kpi"><b>Google Play</b><span>US$25 once</span></div>
+      <div class="kpi"><b>Supabase Pro</b><span>about US$25 / month at launch</span></div>
+      <div class="kpi"><b>RevenueCat</b><span>free until about US$2.5k a month</span></div>
+    </div>
+    <p class="cap" style="margin-top:10px">Store fees: enroll in Apple's and Google's small business programs to pay 15% instead of 30%. Prices are as listed by each service at the time of writing; check before paying.</p>
+  </div>
+</section>
+
+<section class="band alt" id="money">
+  <div class="in">
+    <h2>Distribution decides the money: the founder's own run at ฿1M is the marketing</h2>
+    <div class="grid3">
+      <div class="card"><h3>Build in public</h3><p class="muted">Thai TikTok, Reels and Shorts: "building my first million before 24 with the app I built". Weekly money progress and coach reviews.</p></div>
+      <div class="card"><h3>Content per playbook</h3><p class="muted">"How to get your first client as a coder" brings exactly the users that playbook serves.</p></div>
+      <div class="card"><h3>Waitlist → TestFlight</h3><p class="muted">20–50 beta testers from your audience before the public launch.</p></div>
+    </div>
+    <h3 style="margin-top:32px">Watch every week</h3>
+    <div class="kpis">
+      <div class="kpi"><b>Activation</b><span>finish setup + 1 task done on day 1</span></div>
+      <div class="kpi"><b>Retention</b><span>day 7 and day 30</span></div>
+      <div class="kpi"><b>Coach</b><span>reviews per user, free users at the limit</span></div>
+      <div class="kpi"><b>Revenue</b><span>trial → paid, MRR, churn</span></div>
+    </div>
+    <div class="card" style="margin-top:16px;background:var(--inv);color:#fff">
+      <div class="big">฿671,500 / year</div>
+      <p style="color:#A3A4AB;margin-top:8px">Illustration only: 1,000 yearly subscribers × ฿790, after the store's 15%. Getting there usually takes tens of thousands of downloads, because only a few percent of free users pay.</p>
+    </div>
+  </div>
+</section>
+
+<footer class="band"><div class="in">Full written design: docs/superpowers/specs/2026-12-15-first-million-public-launch-design.md in the First Million project. Sample screen content is illustrative.</div></footer>
+
+<script>
+{
+const slots=[["09:30","Build scaffold app","deep"],["10:30","Class","study"],["12:00","Lunch, phone away","life"],["13:00","",""],["14:00","Talk to 1 shop owner","client"],["18:00","Run 30 min","health"]];
+document.getElementById('slots').innerHTML=slots.map(([t,n,c])=>`<div class="slot"><time>${t}</time><div class="${c?'':'free'}" style="${c?`background:var(--${c})`:''}">${n||'free · pull next task'}</div></div>`).join('');
+const tl=[["Phase 0 · build","Profile, plan generator, slots, coach limits, payments, privacy",62,"var(--acc)"],["Phase 1 · beta","TestFlight + Play testing, tune playbooks",28,"var(--study)"],["Phase 2 · launch","Store review, listing in Thai + English",14,"var(--work)"]];
+document.getElementById('tl').innerHTML=tl.map(([a,b,w,c])=>`<div class="tlr"><b>${a}</b><div class="bar" style="width:${w}%;min-width:min(100%,220px);background:${c}" title="${b}">${b}</div></div>`).join('');
+}
+</script>
+</body>
+</html>

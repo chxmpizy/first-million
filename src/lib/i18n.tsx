@@ -16,7 +16,7 @@ const en = {
   // login
   login_title1: 'First million',
   login_title2: 'before 24.',
-  login_sub: 'One day, one week at a time. Track tasks, see progress, log every baht.',
+  login_sub: 'Doing a little. Tracking progress and Logging every baht.',
   email: 'Email',
   password: 'Password',
   sign_in: 'Sign in',
@@ -362,7 +362,7 @@ const th: Record<TKey, string> = {
 
   login_title1: 'ล้านแรก',
   login_title2: 'ก่อนอายุ 24',
-  login_sub: 'ทีละวัน ทีละสัปดาห์ · ติ๊กงาน ดูความคืบหน้า และบันทึกเงินที่เข้ามา',
+  login_sub: 'ทีละนิด ดูความคืบหน้า และบันทึกเงินที่เข้ามา',
   email: 'อีเมล',
   password: 'รหัสผ่าน',
   sign_in: 'เข้าสู่ระบบ',

@@ -1,9 +1,9 @@
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from "react-native";
 
-import { AppText } from '@/components/ui';
-import { Radius, Spacing } from '@/constants/theme';
-import type { Rule } from '@/data/roadmap';
-import { useTheme } from '@/hooks/use-theme';
+import { AppText } from "@/components/ui";
+import { Radius, Spacing } from "@/constants/theme";
+import type { Rule } from "@/data/roadmap";
+import { useTheme } from "@/hooks/use-theme";
 
 /** One numbered rule ("Our rules" list) */
 export function RuleRow({ rule, index }: { rule: Rule; index: number }) {
@@ -22,6 +22,18 @@ export function RuleRow({ rule, index }: { rule: Rule; index: number }) {
 }
 
 const styles = StyleSheet.create({
-  rule: { flexDirection: 'row', gap: Spacing.md, padding: Spacing.lg, borderRadius: Radius.md, marginBottom: Spacing.sm },
-  num: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
+  rule: {
+    flexDirection: "row",
+    gap: Spacing.md,
+    padding: Spacing.lg,
+    borderRadius: Radius.md,
+    marginBottom: Spacing.sm,
+  },
+  num: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    alignItems: "center",
+    justifyContent: "center",
+  },
 });
