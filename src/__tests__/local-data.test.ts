@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 
+import { autoReviewSession } from '@/lib/auto-review';
 import { clearLocalUserData } from '@/lib/local-data';
 import { loadProfile, saveProfile } from '@/lib/profile';
 import { DEFAULT_REMINDERS, loadReminders } from '@/lib/reminders';
@@ -51,6 +52,13 @@ describe('clearLocalUserData', () => {
     expect(loadReminders()).toEqual(DEFAULT_REMINDERS);
     expect(store.get('fm.lang')).toBe('th');
     expect(store.get('fm.introSeen')).toBe('1');
+  });
+
+  it('resets the automatic weekly review session state', async () => {
+    autoReviewSession.attempted = true;
+    autoReviewSession.readyBanner = true;
+    await clearLocalUserData();
+    expect(autoReviewSession).toEqual({ attempted: false, readyBanner: false });
   });
 
   it('never throws when notifications fail', async () => {

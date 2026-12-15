@@ -186,6 +186,7 @@ export type Settings = {
   playbookId: string | null;
   planGeneratedAt: string | null;
   consentVersion: string | null;
+  consentedAt: string | null;
   /** 0 = Sunday */
   reviewDay: number;
 };
@@ -258,6 +259,7 @@ export function rowToSettings(row: Record<string, unknown> | null): Settings {
     playbookId: typeof row?.playbook_id === 'string' ? row.playbook_id : null,
     planGeneratedAt: typeof row?.plan_generated_at === 'string' ? row.plan_generated_at : null,
     consentVersion: typeof row?.consent_version === 'string' ? row.consent_version : null,
+    consentedAt: typeof row?.consented_at === 'string' ? row.consented_at : null,
     reviewDay: review !== null && Number.isInteger(review) && review >= 0 && review <= 6 ? review : 0,
   };
 }
