@@ -134,6 +134,8 @@
     box-shadow: inset 0 0 0 1px var(--line);
     color: var(--muted);
     font: 600 0.8rem/1 var(--font);
+    min-height: 44px;
+    align-items: center;
     cursor: pointer;
     white-space: nowrap;
   }
@@ -277,7 +279,6 @@
   .price { font-size: 2.2rem; font-weight: 700; letter-spacing: -0.02em; margin: 6px 0 4px; }
   .price small { font-size: 1rem; font-weight: 600; color: var(--muted); letter-spacing: 0; }
   .plan-name { display: flex; justify-content: space-between; align-items: center; font-weight: 700; font-size: 1.1rem; }
-  .badge { font-size: 0.75rem; font-weight: 700; padding: 4px 10px; border-radius: 999px; background: var(--accent); color: var(--on-tint); }
   .list { list-style: none; padding: 0; margin: 18px 0 0; display: grid; gap: 10px; }
   .list li { display: flex; gap: 10px; align-items: flex-start; }
   .list li::before { content: ""; flex: none; width: 18px; height: 18px; margin-top: 4px; border-radius: 50%; background: var(--c-work) center / 10px no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 8'%3E%3Cpath d='M1 4l2.6 2.6L9 1' fill='none' stroke='%2314243A' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
@@ -287,6 +288,7 @@
 
   /* Privacy */
   .privacy { display: grid; gap: 18px; align-items: center; }
+  .privacy-title { font-size: 1.15rem; line-height: 1.35; margin-bottom: 8px; }
   .lock { width: 52px; height: 52px; border-radius: 16px; background: var(--c-health); display: grid; place-items: center; }
   .text-link { font-weight: 600; text-underline-offset: 3px; }
 
@@ -299,7 +301,7 @@
   details[open] summary::after { transform: rotate(45deg); }
   details .ans { padding: 0 0 18px; color: var(--muted); display: grid; gap: 10px; }
   #waitlist-soon { padding: 10px 14px; border-radius: 12px; background: color-mix(in srgb, var(--accent) 35%, transparent); color: var(--text); font-weight: 600; }
-  #waitlist-soon:focus { outline: none; }
+  #waitlist-soon:focus { outline: 2px solid var(--accent); outline-offset: 2px; }
   #waitlist-soon.flash { animation: flash 1.6s ease; }
   @keyframes flash { 0%, 40% { box-shadow: 0 0 0 3px var(--accent); } 100% { box-shadow: 0 0 0 0 transparent; } }
 
@@ -361,7 +363,7 @@
 
 <header class="top">
   <div class="wrap">
-    <a class="brand" href="#top" id="top-link"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>First Million</a>
+    <a class="brand" href="#top"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>First Million</a>
     <span class="spacer"></span>
     <button type="button" id="lang" aria-pressed="false" aria-label="English"><span class="l-th" aria-hidden="true">TH</span><span class="l-en" aria-hidden="true">EN</span></button>
     <a class="btn btn-sm nav-cta when-waitlist js-waitlist" href="#waitlist-soon" data-th="ลงชื่อรอ" data-en="Join waitlist">ลงชื่อรอ</a>
@@ -427,11 +429,11 @@
         <div>
           <span class="eyebrow" data-th="ปัญหา" data-en="The problem">ปัญหา</span>
           <h2 style="font-size:clamp(1.5rem,3.6vw,2.1rem);line-height:1.3;margin:8px 0 12px" data-th="อยากมีเงินล้าน แต่ไม่รู้จะเริ่มตรงไหน" data-en="You want your first million. Where do you start?">อยากมีเงินล้าน แต่ไม่รู้จะเริ่มตรงไหน</h2>
-          <p class="muted" data-th="เป้าหมายใหญ่ทำให้รู้สึกท้อ First Million ช่วยแตกเป้าหมายเป็นงานเล็ก ๆ ที่ลงตัวกับวันของคุณ อย่างมีโครงสร้าง ไม่ใช่การเดา" data-en="A big goal can feel stuck. First Million breaks it into small tasks that fit your day, with structure instead of guesswork.">เป้าหมายใหญ่ทำให้รู้สึกท้อ First Million ช่วยแตกเป้าหมายเป็นงานเล็ก ๆ ที่ลงตัวกับวันของคุณ อย่างมีโครงสร้าง ไม่ใช่การเดา</p>
+          <p class="muted" data-th="เป้าหมายใหญ่ทำให้รู้สึกท้อ First Million ช่วยแตกเป้าหมายเป็นงานเล็ก ๆ ที่ลงตัวกับวันของคุณ อย่างมีโครงสร้าง ไม่ใช่การเดา" data-en="A big goal can feel overwhelming. First Million breaks it into small tasks that fit your day, with structure instead of guesswork.">เป้าหมายใหญ่ทำให้รู้สึกท้อ First Million ช่วยแตกเป้าหมายเป็นงานเล็ก ๆ ที่ลงตัวกับวันของคุณ อย่างมีโครงสร้าง ไม่ใช่การเดา</p>
         </div>
         <div class="qs">
           <div class="q"><i style="background:var(--c-client)">?</i><span data-th="ควรทำอะไร" data-en="What should I do?">ควรทำอะไร</span></div>
-          <div class="q"><i style="background:var(--c-study)">?</i><span data-th="ต้องทำยังไง" data-en="How do I do it?">ต้องทำยังไง</span></div>
+          <div class="q"><i style="background:var(--c-study)">?</i><span data-th="ต้องทำอย่างไร" data-en="How do I do it?">ต้องทำอย่างไร</span></div>
           <div class="q"><i style="background:var(--c-deep)">?</i><span data-th="วันนี้ต้องทำอะไรบ้าง" data-en="What do I do today?">วันนี้ต้องทำอะไรบ้าง</span></div>
         </div>
       </div>
@@ -533,12 +535,12 @@
           </ul>
         </div>
         <div class="card plus">
-          <div class="plan-name"><span>Plus</span><span class="badge" data-th="ทดลองฟรี 7 วัน" data-en="7-day free trial">ทดลองฟรี 7 วัน</span></div>
+          <div class="plan-name"><span>Plus</span></div>
           <div class="price">฿99 <small data-th="/ เดือน" data-en="/ month">/ เดือน</small></div>
-          <p class="muted" data-th="หรือ ฿790 / ปี พร้อมทดลองใช้ฟรี 7 วันสำหรับสมาชิกใหม่" data-en="or ฿790 / year, with a 7-day free trial for new subscribers">หรือ ฿790 / ปี พร้อมทดลองใช้ฟรี 7 วันสำหรับสมาชิกใหม่</p>
+          <p class="muted" data-th="หรือ ฿790 / ปี · ทดลองใช้ฟรี 7 วันสำหรับสมาชิกใหม่" data-en="or ฿790 / year · 7-day free trial for new subscribers">หรือ ฿790 / ปี · ทดลองใช้ฟรี 7 วันสำหรับสมาชิกใหม่</p>
           <ul class="list">
             <li data-th="ปรับแผนใหม่ได้ทุกเมื่อ" data-en="Re-tune your plan anytime">ปรับแผนใหม่ได้ทุกเมื่อ</li>
-            <li data-th="รีวิวโค้ชไม่จำกัด (มีเพดานการใช้งานอย่างเหมาะสม)" data-en="Unlimited coach reviews (fair-use limits apply)">รีวิวโค้ชไม่จำกัด (มีเพดานการใช้งานอย่างเหมาะสม)</li>
+            <li data-th="รีวิวโค้ชไม่จำกัด (ภายใต้นโยบายการใช้งานที่เหมาะสม)" data-en="Unlimited coach reviews (fair-use limits apply)">รีวิวโค้ชไม่จำกัด (ภายใต้นโยบายการใช้งานที่เหมาะสม)</li>
           </ul>
         </div>
       </div>
@@ -554,7 +556,7 @@
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#14243A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="3"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>
         </div>
         <div>
-          <h3 data-th="ข้อมูลเป็นของคุณ" data-en="Your data stays yours">ข้อมูลเป็นของคุณ</h3>
+          <h2 class="privacy-title" data-th="ข้อมูลเป็นของคุณ" data-en="Your data stays yours">ข้อมูลเป็นของคุณ</h2>
           <p data-th="เราไม่ส่งชื่อและอีเมลให้ AI และคุณลบบัญชีกับข้อมูลทั้งหมดได้ที่ตั้งค่าทุกเมื่อ" data-en="We send the AI no name and no email, and you can delete your account and all data in Settings at any time.">เราไม่ส่งชื่อและอีเมลให้ AI และคุณลบบัญชีกับข้อมูลทั้งหมดได้ที่ตั้งค่าทุกเมื่อ</p>
         </div>
         <a class="text-link" href="legal/privacy.html" data-th="อ่านนโยบายความเป็นส่วนตัว" data-en="Read the privacy policy">อ่านนโยบายความเป็นส่วนตัว</a>
@@ -594,7 +596,7 @@
         <details>
           <summary data-th="แอปนี้เหมาะกับใคร" data-en="Who is it for?">แอปนี้เหมาะกับใคร</summary>
           <div class="ans">
-            <p data-th="คนที่อยากเก็บและหาเงินล้านแรกอย่างมีโครงสร้าง ไม่ใช่การเดา ทั้งนักเรียน นักศึกษา และคนทำงาน ที่อยากรู้ว่าวันนี้ควรทำอะไรต่อ" data-en="People who want to save and earn their first million baht with structure instead of guesswork: students and working people who want to know what to do next today.">คนที่อยากเก็บและหาเงินล้านแรกอย่างมีโครงสร้าง ไม่ใช่การเดา ทั้งนักเรียน นักศึกษา และคนทำงาน ที่อยากรู้ว่าวันนี้ควรทำอะไรต่อ</p>
+            <p data-th="คนที่อยากเก็บเงินและค่อย ๆ ไปสู่ล้านแรกอย่างมีโครงสร้าง ไม่ใช่การเดา ทั้งนักเรียน นักศึกษา และคนทำงาน ที่อยากรู้ว่าวันนี้ควรทำอะไรต่อ" data-en="People who want to save and work toward their first ฿1M with structure instead of guesswork: students and working people who want to know what to do next today.">คนที่อยากเก็บเงินและค่อย ๆ ไปสู่ล้านแรกอย่างมีโครงสร้าง ไม่ใช่การเดา ทั้งนักเรียน นักศึกษา และคนทำงาน ที่อยากรู้ว่าวันนี้ควรทำอะไรต่อ</p>
           </div>
         </details>
       </div>
