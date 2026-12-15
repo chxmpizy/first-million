@@ -3,13 +3,15 @@
 ## Database
 
 - Run `supabase/migrations/0005_public.sql` in the Supabase SQL Editor (safe to run more than once).
+- Then run `supabase/migrations/0006_plan_generations.sql` (safe to run more than once). It adds `plan_generations` (the server's count of plan builds; users can read but never write it), backfills one row for every user who already has `settings.plan_generated_at`, and replaces `save_plan` with a 4-argument version (`p_plus`). **Deploy the updated `generate-plan` right after**: the old function calls the 3-argument `save_plan`, which no longer exists.
 
 ## Onboarding check
 
 Run `npx expo start`, open on iOS and go through setup (also try the replay entry from Plan → Settings):
 
 - The new steps appear in order: name + role (after language), schedule (wake, bed, up to 3 work/study blocks), strengths, habits, then consent before the commit step.
-- Consent has no Skip, and Continue stays disabled until the checkbox is ticked. The Privacy / Terms links show only once Task 16 sets the URLs.
+- Consent has no Skip, and Continue stays disabled until the checkbox is ticked. Check that the Privacy / Terms links show and open the published pages.
+- Schedule step: add a block, set "To" at or before "From" (or untick every day): an inline error shows under the block and Continue is disabled until it is fixed (same in Settings → Edit profile, where Save is disabled).
 - Skip the schedule, strengths and habits steps: the plan should use wake 07:00, bed 23:00, no blocks, no skills, no habits. The name may be left empty.
 - A goal date of today or earlier keeps Continue disabled on the finish step.
 - After finishing, the `settings` row in Supabase has the new columns filled in (display_name, role, age_range, wake_time, bed_time, work_blocks, skills, bad_habits, monthly_income, money_goal, goal_date, consent_version, consented_at). No starter tasks are inserted any more.
@@ -30,8 +32,11 @@ curl -X POST <url> -H "Authorization: Bearer <test user JWT>" -H "Content-Type: 
   -d '{"mode":"first","lang":"en"}'
 ```
 
-- Returns `200 {"periods": N, "source": "ai"}` and rows appear in `periods`, `period_goals` and `tasks` (and `settings.plan_generated_at`, `playbook_id`, `playbook_version` are set).
-- A second call as a Free user returns `403 {"error":"plus_required"}`.
+- Returns `200 {"periods": N, "source": "ai"}` and rows appear in `periods`, `period_goals` and `tasks`, one row in `plan_generations`, and `settings.plan_generated_at`, `playbook_id`, `playbook_version` are set.
+- A second call as a Free user returns `403 {"error":"plus_required"}`, also after clearing `settings.plan_generated_at` (the limit counts `plan_generations` rows, which the user cannot change).
+- As Plus (an `entitlements` row with `plus = true`): three calls in one Bangkok day succeed, the fourth returns `429 {"error":"limit_reached","reason":"plan_daily","next_at":"<next 00:00 Bangkok as UTC>"}` before any AI call.
+- Change the user's skills (Settings → Edit profile), then rebuild as Plus: `settings.playbook_id` follows the new skills.
+- A user with `settings.consent_version` null returns `400 {"error":"profile_incomplete"}`.
 - With `ANTHROPIC_API_KEY` unset (remove it from the env file for a local run), the first call for a fresh user still returns `200` with `"source": "playbook"`.
 - A user with no goal date returns `400 {"error":"profile_incomplete"}`; no token returns `401`.
 
@@ -43,6 +48,7 @@ Needs the generate-plan function deployed (see above). Run `npx expo start`, ope
 - Switch the app to Thai before setup: every string on the screen is Thai, including the principles.
 - Turn on airplane mode before the last setup step finishes: the screen shows "We couldn't build your plan" with "Try again" and "Use the standard plan". Turn the network back on and tap either: the plan appears.
 - As a Free user who already has a plan, replay setup (Plan → Settings): after saving, the tabs open straight away and the current plan is unchanged (no error shown).
+- As Plus, re-tune a fourth time in one day: the screen says "You've rebuilt your plan a lot today" with the date it is possible again, and "Go to the app" keeps the current plan. Check the Thai copy too.
 - Today tab: a task from a generated period shows only on days inside that period.
 
 ## Today view check
@@ -54,6 +60,7 @@ Device check (iOS and Android, light and dark mode), with a generated plan:
 - The Now card updates at :00 and :30 without leaving the screen (60-second timer).
 - Scrolling stays smooth with 32+ rows.
 - With wake 08:00 and bed 01:00, the 00:00-01:00 slots appear at the end of the day.
+- With wake 08:00 and bed 01:00, open Today at 00:30: it still shows the previous date (the week picker, tiles and Now card are for that day, Now is in the 00:30 slot). At 01:00 or later it shows the new date.
 - Ticking a task, the summary tiles, history card and week-day picker still work; tasks without a time are listed under "Anytime".
 
 ## Plan tab check
@@ -140,7 +147,7 @@ Purchases need a development build (Expo Go and web show "Subscriptions aren't a
 - Products `plus_monthly` and `plus_yearly` imported for both stores.
 - Entitlement identifier **`plus`**, attached to all four store products.
 - Offering marked **Current** (default) with two packages: **Monthly** (`$rc_monthly` → `plus_monthly`) and **Annual** (`$rc_annual` → `plus_yearly`). The app reads `offering.monthly` / `offering.annual` and shows the store's own prices.
-- Restore behaviour: keep the default "Transfer to new App User ID". Note: a TRANSFER webhook is ignored by the server, so if the same store account is restored under a *different* First Million login, that login gets Plus in the app (RevenueCat) but the server limits stay Free until the next renewal event. Expected to be rare; revisit if support sees it.
+- Restore behaviour: keep the default "Transfer to new App User ID". On a TRANSFER webhook the server sets `plus = false` for the `transferred_from` users and reads each `transferred_to` user's `plus` entitlement from the RevenueCat API (`GET /v1/subscribers/{id}`). This needs the `REVENUECAT_SECRET_KEY` secret (the same one delete-account uses); without it the transfer only removes Plus from the old user and logs "REVENUECAT_SECRET_KEY not set".
 - Public SDK keys (Project settings → API keys): put them in `.env` (and in EAS environment variables for builds):
 
 ```bash
@@ -172,10 +179,11 @@ Checks:
 - "Send test event" in RevenueCat: the delivery shows `200 {"ignored":"event"}`.
 - `curl -X POST <url> -H "Authorization: Bearer wrong" -d '{}'` returns `401`. With the secret unset the function returns `500 {"error":"failed"}` (the log says which secret is missing).
 - A webhook for a user id that is not a UUID (anonymous `$RCAnonymousID:...`) returns `200 {"ignored":"event"}` and writes nothing.
+- TRANSFER: buy Plus as user A on a sandbox device, sign in as user B on the same store account and tap Restore purchases. Within a minute A's `entitlements` row has `plus = false` and B's row has `plus = true` with the same `expires_at` as A had.
 
 ### Sandbox checks (device, development build)
 
-- **App Store sandbox:** sign in as a sandbox tester (Settings → Developer → Sandbox Apple Account). Finish setup or open the coach limit card → "Get Plus". The Plus screen shows the store prices (no hard-coded ฿), "7-day free trial, then ฿790.00 a year" on Yearly, the auto-renew terms, and Restore purchases (plus Terms / Privacy once Task 16 sets the URLs).
+- **App Store sandbox:** sign in as a sandbox tester (Settings → Developer → Sandbox Apple Account). Finish setup or open the coach limit card → "Get Plus". The Plus screen shows the store prices (no hard-coded ฿), "7-day free trial, then ฿790.00 a year" on Yearly, the auto-renew terms, and Restore purchases, plus Terms / Privacy links (check they show and open the published pages).
 - Buy Yearly. Within a minute the user's `entitlements` row has `plus = true`, `product_id = plus_yearly` and `expires_at` in the future, and the coach shows no "N of 4 left" count (unlimited).
 - On a second device signed in to the same First Million account, open the Plus screen → Restore purchases: "Plus is active again" and the coach is unlimited.
 - Cancel the sandbox subscription (Settings → Apple Account → Subscriptions). A CANCELLATION webhook arrives and the row stays `plus = true` until `expires_at`. After the sandbox period ends (yearly = 1 hour in sandbox), EXPIRATION sets `plus = false` and the coach returns to "N of 4 left this month".
@@ -189,6 +197,7 @@ Checks:
 
 - **Authentication → Sign In / Providers:** turn **on** "Allow new users to sign up".
 - **Email provider:** keep it on and turn **on** "Confirm email" (preferred). After creating an account the app says "Check your email…" and switches to Sign in. Set **Authentication → URL Configuration → Site URL** to a page you control (for example the hosted privacy page from Task 16) so the confirmation link lands somewhere sensible.
+- **Reset password email template** (Authentication → Emails → Templates → Reset password): the app resets passwords with a code, so the template must show the code. Put `{{ .Token }}` in the body, for example: `<p>Your First Million password reset code: <strong>{{ .Token }}</strong></p><p>Enter it in the app. If you didn't ask for this, ignore this email.</p>`. You can keep or drop the `{{ .ConfirmationURL }}` link (the app does not use it).
 - **Apple provider:** turn it on and add `com.firstmillion.app` to **Client IDs** (add `host.exp.Exponent` too only if you test in Expo Go). Native iOS sign-in needs no OAuth secret key.
 
 ### Apple Developer
@@ -220,9 +229,11 @@ npx supabase secrets set REVENUECAT_SECRET_KEY=sk_xxxxxxxx   # RevenueCat → Pr
 - Daily reminders: change a time, Save; the reminder fires at the new time.
 - Re-tune my plan: as Free it opens the Plus screen; as Plus it asks to confirm, then rebuilds the plan from today.
 - Manage subscription opens the App Store / Google Play subscription page.
-- Privacy / Terms rows appear only after Task 16 fills `PRIVACY_URL` / `TERMS_URL`.
+- Check the Privacy / Terms rows show in Settings and open the published pages.
 - **Delete account:** Settings → Delete account → read the warning → Delete my account → confirm. The app returns to login. In the SQL Editor, `select count(*) from auth.users where id = '<user id>'` is 0 and every table (`settings`, `tasks`, `checks`, `habit_logs`, `money_entries`, `coach_reviews`, `periods`, `period_goals`, `entitlements`) has no rows for that id. With RevenueCat set up, the customer is gone from the RevenueCat dashboard. Signing in again on the same phone as another user never shows the old user's Plus. After sign-out or deletion no task reminders fire (they carry task titles), the daily reminders are off until set again, and the next account's setup starts blank (no age / income prefill); the language choice stays.
-- Thai: switch language and check the login modes, Settings, profile editor and delete confirmation.
+- **Forgot password:** on Sign in tap "Forgot password?", enter the account email, tap "Send code". The email arrives with a 6-digit code (needs the template above). Enter the code and a new password (8+ characters), tap "Set new password": you are signed in. Sign out and sign in with the new password. A wrong or old code shows "That code is wrong or has expired"; a short password shows the 8-character message.
+- **Delete account with an expired access token:** leave the app in the background for over an hour (or shorten the JWT expiry in Supabase), then delete the account. The app refreshes the session and the account is really deleted (check `auth.users`), it never just signs out.
+- Thai: switch language and check the login modes (including Forgot password), Settings, profile editor and delete confirmation.
 
 ## Publish legal pages (Task 16)
 
@@ -246,6 +257,7 @@ On a real phone (notifications do not work in Expo Go on every OS; use a develop
 1. Settings → review day: pick today's weekday. Allow notifications when asked (via the daily reminders switch in Settings if needed). A notification "Your weekly review is ready" arrives every week at 19:00 on that day; it carries no figures or personal data. Tapping it (also from a closed app) opens the Coach screen.
 2. After 19:00 on the review day (or any later day that week) with no review since, open Today. A review is requested in the background and a "Your weekly review is ready" banner appears; tapping it opens Coach. It happens at most once per app launch. Opening Today before 19:00 on the review day, or after a review already exists since the last review day at 19:00, does nothing.
 3. Free user with all 4 reviews of the month used: nothing happens, no error shown. Offline: nothing happens, no error shown.
+   A brand-new account set up after the last review day at 19:00 gets no automatic review until the next one. Sign out and sign in as another user in the same app session: the new user can still get their automatic review (and never sees the previous user's banner).
 4. Changing the review day replaces the old notification (no two review notifications). Sign out: all notifications are cancelled; sign in again: the review notification returns once Settings load.
 5. The daily reminders switch and task reminders keep working next to it (all three kinds fire).
 
@@ -266,7 +278,8 @@ Do these in order. Everything here talks to Expo, Apple, Google or Supabase, so 
   ```
 
   Secrets: `ANTHROPIC_API_KEY`, `REVENUECAT_WEBHOOK_SECRET`, `REVENUECAT_SECRET_KEY` (see the sections above).
-- **Apply migration `0005_public.sql`** to the live Supabase project (SQL Editor, safe to re-run).
+- **Apply migrations `0005_public.sql` then `0006_plan_generations.sql`** to the live Supabase project (SQL Editor, safe to re-run), and deploy the updated `generate-plan` straight after 0006 (see Database above). Also redeploy `revenuecat-webhook` (TRANSFER handling) and `weekly-coach` (no raw error text to the app).
+- **Reset password template:** set it to include `{{ .Token }}` (see Accounts → Supabase dashboard).
 - **Legal pages:** fill the placeholders in `docs/legal/privacy.html` and `terms.html`, publish them, and get the Thai lawyer / PDPA review (see "Publish legal pages"). Both URLs must open before you submit.
 - **Sign in with Apple token revocation is not implemented yet.** App Store Guideline 5.1.1(v) expects an app with Sign in with Apple to revoke the user's Apple token when the account is deleted. `delete-account` does not do this yet. Add it (Apple REST `auth/revoke` with a client secret signed by your Sign in with Apple key) before you submit to App Review, or expect a rejection.
 - **Smoke-test the coach live:** run one real `weekly-coach` review and confirm the model accepts the structured-output schema for `changes` (no 400 from the Anthropic API) and that applying the changes works.

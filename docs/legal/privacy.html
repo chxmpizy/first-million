@@ -57,7 +57,7 @@
 <p><strong>What you tell us in setup and Settings</strong></p>
 <ul>
   <li>The name you want the app to show (optional), your role (for example student or employee) and your age range.</li>
-  <li>Your birthday, only if you choose to set your goal date by age.</li>
+  <li>Your birthday and the target age you pick, only if you choose to set your goal date by age.</li>
   <li>Monthly income, starting savings, your money goal and goal date, the reasons you picked and the short note you wrote about why the goal matters to you.</li>
   <li>Your daily schedule: wake time, bed time and work or study blocks.</li>
   <li>Your skills, and habits you say get in your way (for example procrastination or distraction).</li>
@@ -99,10 +99,10 @@
 <p>We use Anthropic's Claude AI. The app never talks to the AI directly; our server sends only the fields below.</p>
 <ul>
   <li><strong>To build your plan</strong>: your role, age range (not your birthday), monthly income, current savings balance, money goal and goal date, wake and bed time, work/study blocks, skills, the habits you named, your language, and the founder-written playbook the plan is based on.</li>
-  <li><strong>For a weekly coach review</strong>: your money goal and goal date, the reasons and the note you wrote about why the goal matters, savings and income totals and pace, your current period and its goals with progress, the habits you named, your tasks (titles, categories, times and days) and how many you completed in the last 7 days, and your playbook's principles.</li>
+  <li><strong>For a weekly coach review</strong>: your money goal and goal date, the reasons and the note you wrote about why the goal matters, savings and income totals and pace, your wake and bed time and work/study blocks, your current period (its start and end dates, income target, and its goals with titles and progress), the habits you named, your tasks (internal task ids, titles, categories, start and end times and days) and how many you completed in the last 7 days, and your playbook's principles.</li>
   <li><strong>Never sent</strong>: your name, email address, birthday, Apple ID, the notes on your tasks or money entries, or your subscription or payment details.</li>
 </ul>
-<p>Anything you write in the "why" note and in task titles is sent as you wrote it, so please do not include other people's personal data or sensitive data there. AI output can be wrong; see our <a href="terms.html">Terms of Use</a>.</p>
+<p>Anything you write in the "why" note and in task and goal titles is sent as you wrote it, so please do not include other people's personal data or sensitive data there. AI output can be wrong; see our <a href="terms.html">Terms of Use</a>.</p>
 <p class="meta">How long Anthropic keeps API data and whether it is used for training: <span class="ph">[FOUNDER: confirm from Anthropic's current commercial terms and API data retention policy]</span></p>
 
 <h3>5. Where your data is stored, and who processes it</h3>
@@ -175,7 +175,7 @@
 <p><strong>ข้อมูลที่คุณกรอกในขั้นตอนตั้งค่าและหน้าตั้งค่า</strong></p>
 <ul>
   <li>ชื่อที่คุณต้องการให้แอปแสดง (ไม่บังคับ) บทบาทของคุณ (เช่น นักศึกษาหรือพนักงาน) และช่วงอายุ</li>
-  <li>วันเกิด เฉพาะเมื่อคุณเลือกตั้งวันเป้าหมายจากอายุ</li>
+  <li>วันเกิดและอายุเป้าหมายที่คุณเลือก เฉพาะเมื่อคุณเลือกตั้งวันเป้าหมายจากอายุ</li>
   <li>รายได้ต่อเดือน เงินออมเริ่มต้น เป้าหมายเงินและวันเป้าหมาย เหตุผลที่คุณเลือก และข้อความสั้นที่คุณเขียนว่าทำไมเป้าหมายนี้สำคัญ</li>
   <li>ตารางชีวิตประจำวัน: เวลาตื่น เวลานอน และช่วงเวลาทำงานหรือเรียน</li>
   <li>ทักษะของคุณ และนิสัยที่คุณบอกว่าเป็นอุปสรรค (เช่น การผัดวันประกันพรุ่งหรือการเสียสมาธิ)</li>
@@ -217,10 +217,10 @@
 <p>เราใช้ Claude AI ของ Anthropic แอปไม่ได้ติดต่อกับ AI โดยตรง เซิร์ฟเวอร์ของเราส่งเฉพาะข้อมูลด้านล่างนี้</p>
 <ul>
   <li><strong>เพื่อสร้างแผน</strong>: บทบาท ช่วงอายุ (ไม่ใช่วันเกิด) รายได้ต่อเดือน ยอดเงินออมปัจจุบัน เป้าหมายเงินและวันเป้าหมาย เวลาตื่นและเวลานอน ช่วงเวลาทำงาน/เรียน ทักษะ นิสัยที่คุณระบุ ภาษาของคุณ และ playbook ที่ผู้ก่อตั้งเขียนไว้เป็นพื้นฐานของแผน</li>
-  <li><strong>เพื่อรีวิวรายสัปดาห์จากโค้ช</strong>: เป้าหมายเงินและวันเป้าหมาย เหตุผลและข้อความที่คุณเขียนว่าทำไมเป้าหมายนี้สำคัญ ยอดเงินออมและรายได้รวมพร้อมความเร็วในการเก็บเงิน ช่วงแผนปัจจุบันและเป้าหมายพร้อมความคืบหน้า นิสัยที่คุณระบุ งานของคุณ (ชื่อ หมวด เวลา และวัน) และจำนวนที่ทำเสร็จใน 7 วันที่ผ่านมา และหลักการของ playbook ของคุณ</li>
+  <li><strong>เพื่อรีวิวรายสัปดาห์จากโค้ช</strong>: เป้าหมายเงินและวันเป้าหมาย เหตุผลและข้อความที่คุณเขียนว่าทำไมเป้าหมายนี้สำคัญ ยอดเงินออมและรายได้รวมพร้อมความเร็วในการเก็บเงิน เวลาตื่น เวลานอน และช่วงเวลาทำงาน/เรียน ช่วงแผนปัจจุบัน (วันเริ่มและวันสิ้นสุด เป้ารายได้ และเป้าหมายพร้อมชื่อและความคืบหน้า) นิสัยที่คุณระบุ งานของคุณ (รหัสงานภายในระบบ ชื่อ หมวด เวลาเริ่มและเวลาสิ้นสุด และวัน) และจำนวนที่ทำเสร็จใน 7 วันที่ผ่านมา และหลักการของ playbook ของคุณ</li>
   <li><strong>ไม่ส่งเด็ดขาด</strong>: ชื่อ อีเมล วันเกิด รหัสบัญชี Apple บันทึกในงานหรือในบันทึกเงิน และข้อมูลการสมัครสมาชิกหรือการชำระเงิน</li>
 </ul>
-<p>ข้อความที่คุณเขียนในช่อง "ทำไม" และชื่องานจะถูกส่งตามที่คุณเขียน กรุณาอย่าใส่ข้อมูลส่วนบุคคลของผู้อื่นหรือข้อมูลอ่อนไหวในช่องเหล่านี้ ผลลัพธ์จาก AI อาจผิดพลาดได้ ดู<a href="terms.html#th">ข้อกำหนดการใช้งาน</a></p>
+<p>ข้อความที่คุณเขียนในช่อง "ทำไม" รวมถึงชื่องานและชื่อเป้าหมายจะถูกส่งตามที่คุณเขียน กรุณาอย่าใส่ข้อมูลส่วนบุคคลของผู้อื่นหรือข้อมูลอ่อนไหวในช่องเหล่านี้ ผลลัพธ์จาก AI อาจผิดพลาดได้ ดู<a href="terms.html#th">ข้อกำหนดการใช้งาน</a></p>
 <p class="meta">ระยะเวลาที่ Anthropic เก็บข้อมูลจาก API และการนำไปใช้ฝึกโมเดลหรือไม่: <span class="ph">[FOUNDER: ตรวจสอบจากข้อกำหนดเชิงพาณิชย์และนโยบายการเก็บข้อมูล API ฉบับปัจจุบันของ Anthropic]</span></p>
 
 <h3>5. สถานที่เก็บข้อมูล และผู้ประมวลผลข้อมูล</h3>

@@ -10,13 +10,15 @@ the Privacy Policy and both store forms together.
 Facts the answers rest on:
 
 - Server data (Supabase, region `[REGION — founder fills in, e.g. Singapore ap-southeast-1]`):
-  email + hashed password or Apple ID (auth), `settings` (display name, role, age range, birthday if the
+  email + hashed password or Apple ID (auth), `settings` (display name, role, age range, birthday and target age if the
   user sets the goal by age, monthly income, money goal, goal date, why reasons + why note, wake/bed time,
   work/study blocks, skills, bad habits, review day, consent version/time), `tasks`, `habit_logs` (task
-  completions), `checks`, `money_entries`, `periods`, `period_goals`, `coach_reviews`, `entitlements`.
+  completions), `checks`, `money_entries`, `periods`, `period_goals`, `coach_reviews`, `entitlements`,
+  `plan_generations` (timestamps of plan builds, for the Free/Plus limits).
 - Anthropic (AI) gets: role, age range, income, savings balance, money goal/date, schedule, skills, bad
-  habits (plan); goal, why reasons + why note, money totals, period goals, task titles/times/completion
-  (coach). Never name, email, birthday, task/money notes. Anthropic is a service provider acting for us.
+  habits (plan); goal, why reasons + why note, money totals, wake/bed time, work/study blocks, active
+  period dates + income target + goals (titles, progress), tasks (ids, titles, categories, start/end
+  times, days, completion) (coach). Never name, email, birthday, task/money notes. Anthropic is a service provider acting for us.
 - RevenueCat gets the Supabase user ID as `appUserID` plus store receipts. No name or email.
 - Payment by Apple/Google. Sign in with Apple. Notifications are local only (no push token).
 - No ads, no analytics, no crash reporting, no tracking, no advertising ID.
@@ -55,7 +57,7 @@ For every data type below the answers are the same:
 | User Content | Other User Content | Tasks, task notes, period goals, "why" reasons and note, coach reviews |
 | Identifiers | User ID | Supabase user ID (also sent to RevenueCat) |
 | Purchases | Purchase History | Plus status, product and expiry (via RevenueCat) |
-| Other Data | Other Data Types | Age range, birthday (optional), role, daily schedule, skills, self-reported habits, task completions |
+| Other Data | Other Data Types | Age range, birthday + target age (optional), role, daily schedule, skills, self-reported habits, task completions |
 
 **Do not tick:** Health & Fitness, Location, Sensitive Info, Contacts, Browsing History, Search History,
 Usage Data (no analytics), Diagnostics (no crash reporting), Payment Info (Apple handles payment),
@@ -101,7 +103,7 @@ or Personalization.
 | Personal info | Name | Optional | App functionality | Display name |
 | Personal info | Email address | Required | App functionality, Account management | Sign-in email |
 | Personal info | User IDs | Required | App functionality, Account management | Supabase user ID (sent to RevenueCat) |
-| Personal info | Other info | Optional | App functionality | Age range, birthday (if goal set by age), role, schedule, skills, self-reported habits |
+| Personal info | Other info | Optional | App functionality | Age range, birthday + target age (if goal set by age), role, schedule, skills, self-reported habits |
 | Financial info | Purchase history | Optional (only if the user subscribes) | App functionality | Plus status, product and expiry |
 | Financial info | Other financial info | Optional | App functionality | Income, savings, money goal, money log |
 | App activity | Other user-generated content | Optional | App functionality | Tasks, notes, goals, "why" note, coach reviews |
