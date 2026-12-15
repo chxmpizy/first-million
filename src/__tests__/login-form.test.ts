@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@jest/globals';
 
-import { MIN_PASSWORD, validateCredentials } from '@/lib/credentials';
+import { MIN_PASSWORD, validateCredentials, validateRecovery } from '@/lib/credentials';
 
 describe('validateCredentials', () => {
   it('sign-up needs at least 8 characters', () => {
@@ -22,5 +22,17 @@ describe('validateCredentials', () => {
 
   it('trims spaces around the email', () => {
     expect(validateCredentials('  a@b.co ', '12345678', 'signup')).toBe('ok');
+  });
+});
+
+describe('validateRecovery', () => {
+  it('needs a numeric code of at least 6 digits', () => {
+    expect(validateRecovery('12345', '12345678')).toBe('bad_code');
+    expect(validateRecovery('12a456', '12345678')).toBe('bad_code');
+    expect(validateRecovery(' 123456 ', '12345678')).toBe('ok');
+  });
+  it('needs a new password of at least 8 characters (same rule as sign-up)', () => {
+    expect(validateRecovery('123456', '1234567')).toBe('short_password');
+    expect(validateRecovery('123456', '12345678')).toBe('ok');
   });
 });

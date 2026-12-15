@@ -5,7 +5,7 @@ import Animated, { FadeInUp } from 'react-native-reanimated';
 import { AppText, Button, Field, Segmented } from '@/components/ui';
 import { Colors, Radius, Spacing } from '@/constants/theme';
 import { ThemeOverride, useTheme } from '@/hooks/use-theme';
-import { MIN_PASSWORD, validateCredentials, type AuthMode } from '@/lib/credentials';
+import { MIN_PASSWORD, validateCredentials, validateRecovery, type AuthMode } from '@/lib/credentials';
 import { useI18n } from '@/lib/i18n';
 import { supabase, supabaseConfigured } from '@/lib/supabase';
 
@@ -14,6 +14,11 @@ import { AppleSignIn } from './apple-sign-in';
 /**
  * Dark bottom half: headline, Sign in / Create account, email + password, Sign in with Apple (iOS).
  * If Supabase isn't configured (.env missing) it shows a setup notice instead.
+ *
+ * "Forgot password?" resets by emailed code (the Supabase "Reset password" template must include
+ * {{ .Token }}): email -> resetPasswordForEmail; code + new password -> verifyOtp (type 'recovery',
+ * which signs the user in) -> updateUser({ password }). The new password is asked for together with
+ * the code because the root layout leaves the login screen as soon as verifyOtp creates a session.
  */
 export function LoginForm() {
   const c = useTheme();
@@ -26,11 +31,54 @@ export function LoginForm() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
+  const [reset, setReset] = useState<null | 'email' | 'code'>(null);
+  const [code, setCode] = useState('');
+  const [newPassword, setNewPassword] = useState('');
 
   function switchMode(m: AuthMode) {
     setMode(m);
     setError(null);
     setInfo(null);
+  }
+
+  function startReset(step: null | 'email') {
+    setReset(step);
+    setCode('');
+    setNewPassword('');
+    setError(null);
+    setInfo(null);
+  }
+
+  async function sendResetCode() {
+    if (loading) return;
+    setError(null);
+    setInfo(null);
+    if (validateCredentials(email, 'x', 'signin') === 'bad_email') return setError(t('err_email'));
+    setLoading(true);
+    const { error: err } = await supabase.auth.resetPasswordForEmail(email.trim());
+    setLoading(false);
+    if (err) return setError(err.message);
+    setReset('code');
+    setInfo(t('reset_code_sent'));
+  }
+
+  async function setPasswordWithCode() {
+    if (loading) return;
+    setError(null);
+    setInfo(null);
+    const check = validateRecovery(code, newPassword);
+    if (check === 'bad_code') return setError(t('reset_bad_code'));
+    if (check === 'short_password') return setError(t('err_password', { n: MIN_PASSWORD }));
+    setLoading(true);
+    const { error: verifyErr } = await supabase.auth.verifyOtp({ email: email.trim(), token: code.trim(), type: 'recovery' });
+    if (verifyErr) {
+      setLoading(false);
+      return setError(t('reset_bad_code'));
+    }
+    // signed in now; set the new password before the app moves on
+    const { error: updateErr } = await supabase.auth.updateUser({ password: newPassword });
+    setLoading(false);
+    if (updateErr) setError(updateErr.message);
   }
 
   async function submit() {
@@ -82,6 +130,89 @@ export function LoginForm() {
             {t('setup_body')}
           </AppText>
         </View>
+      ) : reset ? (
+        <View style={{ gap: Spacing.sm }}>
+          <AppText weight="semibold" color={d.text}>
+            {t('reset_title')}
+          </AppText>
+          <AppText variant="caption" color={d.textSecondary}>
+            {reset === 'email' ? t('reset_email_hint') : t('reset_code_hint')}
+          </AppText>
+          <Field
+            style={field}
+            placeholder={t('email')}
+            placeholderTextColor={d.textSecondary}
+            autoCapitalize="none"
+            autoComplete="email"
+            keyboardType="email-address"
+            textContentType="emailAddress"
+            value={email}
+            onChangeText={setEmail}
+            editable={reset === 'email'}
+            onSubmitEditing={reset === 'email' ? sendResetCode : undefined}
+          />
+          {reset === 'code' ? (
+            <>
+              <Field
+                style={field}
+                placeholder={t('reset_code')}
+                placeholderTextColor={d.textSecondary}
+                keyboardType="number-pad"
+                autoComplete="one-time-code"
+                textContentType="oneTimeCode"
+                maxLength={10}
+                value={code}
+                onChangeText={setCode}
+              />
+              <Field
+                style={field}
+                placeholder={t('password_new', { n: MIN_PASSWORD })}
+                placeholderTextColor={d.textSecondary}
+                secureTextEntry
+                autoComplete="new-password"
+                textContentType="newPassword"
+                value={newPassword}
+                onChangeText={setNewPassword}
+                onSubmitEditing={setPasswordWithCode}
+              />
+            </>
+          ) : null}
+          {error ? <AppText color={d.danger}>{error}</AppText> : null}
+          {info ? <AppText color={d.text}>{info}</AppText> : null}
+          <View style={{ marginTop: Spacing.sm, gap: Spacing.sm }}>
+            <ThemeOverride scheme="dark">
+              {reset === 'email' ? (
+                <Button label={t('reset_send')} icon="arrowRight" onPress={sendResetCode} loading={loading} disabled={!email} />
+              ) : (
+                <Button
+                  label={t('reset_save')}
+                  icon="arrowRight"
+                  onPress={setPasswordWithCode}
+                  loading={loading}
+                  disabled={!code || !newPassword}
+                />
+              )}
+            </ThemeOverride>
+            {reset === 'code' ? (
+              <AppText
+                variant="caption"
+                color={d.textSecondary}
+                style={styles.link}
+                accessibilityRole="button"
+                onPress={sendResetCode}>
+                {t('reset_resend')}
+              </AppText>
+            ) : null}
+            <AppText
+              variant="caption"
+              color={d.textSecondary}
+              style={styles.link}
+              accessibilityRole="button"
+              onPress={() => startReset(null)}>
+              {t('reset_back')}
+            </AppText>
+          </View>
+        </View>
       ) : (
         <View style={{ gap: Spacing.sm }}>
           <ThemeOverride scheme="dark">
@@ -131,6 +262,16 @@ export function LoginForm() {
             </ThemeOverride>
             <AppleSignIn onError={setError} disabled={loading} />
           </View>
+          {mode === 'signin' ? (
+            <AppText
+              variant="caption"
+              color={d.textSecondary}
+              style={styles.link}
+              accessibilityRole="button"
+              onPress={() => startReset('email')}>
+              {t('forgot_password')}
+            </AppText>
+          ) : null}
           {mode === 'signup' ? (
             <AppText variant="caption" color={d.textSecondary} style={{ textAlign: 'center', marginTop: Spacing.sm }}>
               {t('signup_hint')}
@@ -145,4 +286,5 @@ export function LoginForm() {
 const styles = StyleSheet.create({
   bottom: { paddingHorizontal: Spacing.xl, paddingTop: Spacing.xxl },
   notice: { borderRadius: Radius.md, padding: Spacing.lg },
+  link: { textAlign: 'center', paddingVertical: Spacing.sm, textDecorationLine: 'underline' },
 });
