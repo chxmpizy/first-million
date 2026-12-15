@@ -5,6 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>First Million: แผนล้านแรก ทีละ 30 นาที</title>
 <meta name="description" content="First Million แอปวางแผนและสร้างนิสัย เปลี่ยนเป้าหมายเงินล้านแรกให้เป็นแผนที่ทำตามได้ทีละ 30 นาที พร้อมโค้ช AI รายสัปดาห์ / A planning and habit app: your first ฿1M, 30 min at a time, with a weekly AI coach.">
+<meta property="og:title" content="First Million: แผนล้านแรก ทีละ 30 นาที">
+<meta property="og:description" content="แอปวางแผนและสร้างนิสัย เปลี่ยนเป้าหมายเงินล้านแรกให้เป็นแผนที่ทำตามได้ทีละ 30 นาที พร้อมโค้ช AI รายสัปดาห์">
+<meta property="og:type" content="website">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230E0E10'/%3E%3Crect x='6' y='7' width='20' height='5' rx='2.5' fill='%23A8CBF3'/%3E%3Crect x='6' y='14' width='14' height='5' rx='2.5' fill='%23A8CBF3'/%3E%3Crect x='6' y='21' width='9' height='5' rx='2.5' fill='%23A8CBF3'/%3E%3C/svg%3E">
 <meta name="theme-color" content="#E9EAED" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0E0E10" media="(prefers-color-scheme: dark)">
 <style>
@@ -102,8 +106,9 @@
   }
   .btn-sm { min-height: 38px; padding: 0 13px; font-size: 0.88rem; }
   a:focus-visible, button:focus-visible, summary:focus-visible, [tabindex]:focus-visible {
-    outline: 3px solid var(--accent);
-    outline-offset: 3px;
+    outline: 2px solid var(--text);
+    outline-offset: 2px;
+    box-shadow: 0 0 0 5px var(--accent);
   }
   .cta-row { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
 
@@ -112,6 +117,7 @@
     position: sticky;
     top: 0;
     z-index: 10;
+    background: var(--bg);
     background: color-mix(in srgb, var(--bg) 82%, transparent);
     -webkit-backdrop-filter: saturate(160%) blur(16px);
     backdrop-filter: saturate(160%) blur(16px);
@@ -365,7 +371,7 @@
   <div class="wrap">
     <a class="brand" href="#top"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>First Million</a>
     <span class="spacer"></span>
-    <button type="button" id="lang" aria-pressed="false" aria-label="เปลี่ยนเป็นภาษาอังกฤษ"><span class="l-th" aria-hidden="true">TH</span><span class="l-en" aria-hidden="true">EN</span></button>
+    <button type="button" id="lang" aria-pressed="false" aria-label="English"><span class="l-th" aria-hidden="true">TH</span><span class="l-en" aria-hidden="true">EN</span></button>
     <a class="btn btn-sm nav-cta when-waitlist js-waitlist" href="#waitlist-soon" data-th="ลงชื่อรอ" data-en="Join waitlist">ลงชื่อรอ</a>
     <a class="btn btn-sm nav-cta when-stores" href="#get" data-th="ดาวน์โหลด" data-en="Download">ดาวน์โหลด</a>
   </div>
@@ -429,12 +435,12 @@
         <div>
           <span class="eyebrow" data-th="ปัญหา" data-en="The problem">ปัญหา</span>
           <h2 style="font-size:clamp(1.5rem,3.6vw,2.1rem);line-height:1.3;margin:8px 0 12px" data-th="อยากมีเงินล้าน แต่ไม่รู้จะเริ่มตรงไหน" data-en="You want your first million. Where do you start?">อยากมีเงินล้าน แต่ไม่รู้จะเริ่มตรงไหน</h2>
-          <p class="muted" data-th="เป้าหมายใหญ่ทำให้รู้สึกท้อ First Million ช่วยแตกเป้าหมายเป็นงานเล็ก ๆ ที่ลงตัวกับวันของคุณ อย่างมีโครงสร้าง ไม่ใช่การเดา" data-en="A big goal can feel overwhelming. First Million breaks it into small tasks that fit your day, with structure instead of guesswork.">เป้าหมายใหญ่ทำให้รู้สึกท้อ First Million ช่วยแตกเป้าหมายเป็นงานเล็ก ๆ ที่ลงตัวกับวันของคุณ อย่างมีโครงสร้าง ไม่ใช่การเดา</p>
+          <p class="muted" data-th="เป้าหมายใหญ่อาจทำให้รู้สึกท้อ First Million ช่วยแตกเป้าหมายเป็นงานเล็ก ๆ ที่ลงตัวกับวันของคุณ อย่างมีโครงสร้าง ไม่ใช่การเดา" data-en="A big goal can feel overwhelming. First Million breaks it into small tasks that fit your day, with structure instead of guesswork.">เป้าหมายใหญ่อาจทำให้รู้สึกท้อ First Million ช่วยแตกเป้าหมายเป็นงานเล็ก ๆ ที่ลงตัวกับวันของคุณ อย่างมีโครงสร้าง ไม่ใช่การเดา</p>
         </div>
         <div class="qs">
-          <div class="q"><i style="background:var(--c-client)">?</i><span data-th="ควรทำอะไร" data-en="What should I do?">ควรทำอะไร</span></div>
-          <div class="q"><i style="background:var(--c-study)">?</i><span data-th="ต้องทำอย่างไร" data-en="How do I do it?">ต้องทำอย่างไร</span></div>
-          <div class="q"><i style="background:var(--c-deep)">?</i><span data-th="วันนี้ต้องทำอะไรบ้าง" data-en="What do I do today?">วันนี้ต้องทำอะไรบ้าง</span></div>
+          <div class="q"><i style="background:var(--c-client)" aria-hidden="true">?</i><span data-th="ควรทำอะไร" data-en="What should I do?">ควรทำอะไร</span></div>
+          <div class="q"><i style="background:var(--c-study)" aria-hidden="true">?</i><span data-th="ต้องทำอย่างไร" data-en="How do I do it?">ต้องทำอย่างไร</span></div>
+          <div class="q"><i style="background:var(--c-deep)" aria-hidden="true">?</i><span data-th="วันนี้ต้องทำอะไรบ้าง" data-en="What do I do today?">วันนี้ต้องทำอะไรบ้าง</span></div>
         </div>
       </div>
     </div>
@@ -537,9 +543,9 @@
         <div class="card plus">
           <div class="plan-name"><span>Plus</span></div>
           <div class="price">฿99 <small data-th="/ เดือน" data-en="/ month">/ เดือน</small></div>
-          <p class="muted" data-th="หรือ ฿790 / ปี · ทดลองใช้ฟรี 7 วันสำหรับสมาชิกใหม่" data-en="or ฿790 / year · 7-day free trial for new subscribers">หรือ ฿790 / ปี · ทดลองใช้ฟรี 7 วันสำหรับสมาชิกใหม่</p>
+          <p class="muted" data-th="หรือ ฿790 / ปี พร้อมทดลองใช้ฟรี 7 วันสำหรับสมาชิกใหม่" data-en="or ฿790 / year with a 7-day free trial for new subscribers">หรือ ฿790 / ปี พร้อมทดลองใช้ฟรี 7 วันสำหรับสมาชิกใหม่</p>
           <ul class="list">
-            <li data-th="ปรับแผนใหม่ได้ทุกเมื่อ" data-en="Re-tune your plan anytime">ปรับแผนใหม่ได้ทุกเมื่อ</li>
+            <li data-th="ปรับแผนใหม่ได้ทุกเมื่อ (มีขีดจำกัดการใช้งานที่เหมาะสม)" data-en="Re-tune your plan anytime (fair-use limits apply)">ปรับแผนใหม่ได้ทุกเมื่อ (มีขีดจำกัดการใช้งานที่เหมาะสม)</li>
             <li data-th="รีวิวโค้ชไม่จำกัด (ภายใต้นโยบายการใช้งานที่เหมาะสม)" data-en="Unlimited coach reviews (fair-use limits apply)">รีวิวโค้ชไม่จำกัด (ภายใต้นโยบายการใช้งานที่เหมาะสม)</li>
           </ul>
         </div>
@@ -557,7 +563,7 @@
         </div>
         <div>
           <h2 class="privacy-title" data-th="ข้อมูลเป็นของคุณ" data-en="Your data stays yours">ข้อมูลเป็นของคุณ</h2>
-          <p data-th="เราไม่ส่งชื่อและอีเมลให้ AI และคุณลบบัญชีกับข้อมูลทั้งหมดได้ที่ตั้งค่าทุกเมื่อ" data-en="We send the AI no name and no email, and you can delete your account and all data in Settings at any time.">เราไม่ส่งชื่อและอีเมลให้ AI และคุณลบบัญชีกับข้อมูลทั้งหมดได้ที่ตั้งค่าทุกเมื่อ</p>
+          <p data-th="เราไม่ส่งชื่อและอีเมลให้ AI และคุณลบบัญชีกับข้อมูลทั้งหมดได้ในหน้าตั้งค่าทุกเมื่อ" data-en="We send the AI no name and no email, and you can delete your account and all data in Settings at any time.">เราไม่ส่งชื่อและอีเมลให้ AI และคุณลบบัญชีกับข้อมูลทั้งหมดได้ในหน้าตั้งค่าทุกเมื่อ</p>
         </div>
         <a class="text-link" href="legal/privacy.html" data-th="อ่านนโยบายความเป็นส่วนตัว" data-en="Read the privacy policy">อ่านนโยบายความเป็นส่วนตัว</a>
       </div>
@@ -590,13 +596,13 @@
         <details>
           <summary data-th="ต้องเสียเงินไหม" data-en="Does it cost anything?">ต้องเสียเงินไหม</summary>
           <div class="ans">
-            <p data-th="เริ่มใช้ได้ฟรี ได้แผนที่ AI สร้างให้ 1 ครั้งและรีวิวโค้ช 4 ครั้งต่อเดือน ถ้าอยากปรับแผนได้ทุกเมื่อ มี Plus ราคา ฿99 ต่อเดือน หรือ ฿790 ต่อปีพร้อมทดลองใช้ฟรี 7 วัน ต่ออายุอัตโนมัติและยกเลิกได้ในการตั้งค่าบัญชีสโตร์" data-en="You can start free with 1 AI-built plan and 4 coach reviews a month. Plus is ฿99 a month, or ฿790 a year with a 7-day free trial. It renews automatically and you can cancel in your store account settings.">เริ่มใช้ได้ฟรี ได้แผนที่ AI สร้างให้ 1 ครั้งและรีวิวโค้ช 4 ครั้งต่อเดือน ถ้าอยากปรับแผนได้ทุกเมื่อ มี Plus ราคา ฿99 ต่อเดือน หรือ ฿790 ต่อปีพร้อมทดลองใช้ฟรี 7 วัน ต่ออายุอัตโนมัติและยกเลิกได้ในการตั้งค่าบัญชีสโตร์</p>
+            <p data-th="เริ่มใช้ได้ฟรี ได้แผนที่ AI สร้างให้ 1 ครั้งและรีวิวโค้ช 4 ครั้งต่อเดือน Plus ราคา ฿99 ต่อเดือน หรือ ฿790 ต่อปีพร้อมทดลองใช้ฟรี 7 วัน และปรับแผนใหม่ได้ทุกเมื่อ (มีขีดจำกัดการใช้งานที่เหมาะสม) ต่ออายุอัตโนมัติและยกเลิกได้ในการตั้งค่าบัญชีสโตร์" data-en="You can start free with 1 AI-built plan and 4 coach reviews a month. Plus is ฿99 a month, or ฿790 a year with a 7-day free trial, and lets you re-tune your plan anytime (fair-use limits apply). It renews automatically and you can cancel in your store account settings.">เริ่มใช้ได้ฟรี ได้แผนที่ AI สร้างให้ 1 ครั้งและรีวิวโค้ช 4 ครั้งต่อเดือน Plus ราคา ฿99 ต่อเดือน หรือ ฿790 ต่อปีพร้อมทดลองใช้ฟรี 7 วัน และปรับแผนใหม่ได้ทุกเมื่อ (มีขีดจำกัดการใช้งานที่เหมาะสม) ต่ออายุอัตโนมัติและยกเลิกได้ในการตั้งค่าบัญชีสโตร์</p>
           </div>
         </details>
         <details>
           <summary data-th="แอปนี้เหมาะกับใคร" data-en="Who is it for?">แอปนี้เหมาะกับใคร</summary>
           <div class="ans">
-            <p data-th="คนที่อยากเก็บเงินและค่อย ๆ ไปสู่ล้านแรกอย่างมีโครงสร้าง ไม่ใช่การเดา ทั้งนักเรียน นักศึกษา และคนทำงาน ที่อยากรู้ว่าวันนี้ควรทำอะไรต่อ" data-en="People who want to save and work toward their first ฿1M with structure instead of guesswork: students and working people who want to know what to do next today.">คนที่อยากเก็บเงินและค่อย ๆ ไปสู่ล้านแรกอย่างมีโครงสร้าง ไม่ใช่การเดา ทั้งนักเรียน นักศึกษา และคนทำงาน ที่อยากรู้ว่าวันนี้ควรทำอะไรต่อ</p>
+            <p data-th="คนที่อยากเก็บเงินและค่อย ๆ ไปสู่ล้านแรกอย่างมีโครงสร้าง ไม่ใช่การเดา ทั้งนักศึกษาและคนทำงาน ที่อยากรู้ว่าวันนี้ควรทำอะไรต่อ" data-en="People who want to save and work toward their first ฿1M with structure instead of guesswork: university students and working people who want to know what to do next today.">คนที่อยากเก็บเงินและค่อย ๆ ไปสู่ล้านแรกอย่างมีโครงสร้าง ไม่ใช่การเดา ทั้งนักศึกษาและคนทำงาน ที่อยากรู้ว่าวันนี้ควรทำอะไรต่อ</p>
           </div>
         </details>
       </div>
@@ -647,9 +653,8 @@
       en: 'First Million: Your first ฿1M, 30 min at a time'
     };
     var langBtn = document.getElementById('lang');
-    var LANG_LABELS = { th: 'เปลี่ยนเป็นภาษาอังกฤษ', en: 'Switch to Thai' };
 
-    function setLang(lang) {
+    function setLang(lang, remember) {
       root.lang = lang;
       document.querySelectorAll('[data-th]').forEach(function (el) {
         var text = el.getAttribute('data-' + lang);
@@ -657,8 +662,7 @@
       });
       document.title = TITLES[lang];
       langBtn.setAttribute('aria-pressed', lang === 'en' ? 'true' : 'false');
-      langBtn.setAttribute('aria-label', LANG_LABELS[lang]);
-      try { localStorage.setItem('fm-lang', lang); } catch (e) {}
+      if (remember) { try { localStorage.setItem('fm-lang', lang); } catch (e) {} }
     }
 
     function initialLang() {
@@ -666,12 +670,15 @@
       try { saved = localStorage.getItem('fm-lang'); } catch (e) {}
       if (saved === 'th' || saved === 'en') return saved;
       var langs = navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || ''];
-      for (var i = 0; i < langs.length; i++) if (/^th/i.test(langs[i])) return 'th';
-      return /^en/i.test(langs[0] || '') ? 'en' : 'th';
+      for (var i = 0; i < langs.length; i++) {
+        if (/^th/i.test(langs[i])) return 'th';
+        if (/^en/i.test(langs[i])) return 'en';
+      }
+      return 'en';
     }
 
     langBtn.addEventListener('click', function () {
-      setLang(root.lang === 'en' ? 'th' : 'en');
+      setLang(root.lang === 'en' ? 'th' : 'en', true);
     });
     var start = initialLang();
     if (start !== 'th') setLang(start);

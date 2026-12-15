@@ -66,6 +66,16 @@ describe('landing page (docs/index.html)', () => {
     }
   });
 
+  it('English visible text has no Thai characters', () => {
+    expect(EN.replace(/฿/g, '')).not.toMatch(/[\u0E00-\u0E7F]/);
+  });
+
+  it('each element inline text equals its data-th', () => {
+    const els = [...html.replace(/<head>[\s\S]*?<\/head>/i, '').matchAll(/<[a-z][^>]*\sdata-th="([^"]*)"[^>]*>([^<]*)/gi)];
+    expect(els.length).toBeGreaterThan(20);
+    for (const m of els) expect(m[2].trim()).toBe(m[1].trim());
+  });
+
   it('pricing and limits match the store listing, in both languages', () => {
     expect(EN).toMatch(/1 AI-built plan/);
     expect(TH).toMatch(/แผนที่ AI สร้างให้ 1 ครั้ง/);
@@ -120,6 +130,7 @@ describe('landing page (docs/index.html)', () => {
     expect(rest).not.toMatch(/\bearn/i);
     expect(rest).not.toMatch(/earn ฿/i);
     expect(rest).not.toMatch(/รวย/);
+    expect(rest).not.toMatch(/สร้างรายได้|ได้เงินล้าน|ภายใน \d+ เดือน/);
   });
 
   it('respects reduced motion and dark mode, and fits narrow phones', () => {
