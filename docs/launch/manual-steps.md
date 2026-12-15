@@ -270,6 +270,8 @@ Do these in order. Everything here talks to Expo, Apple, Google or Supabase, so 
 - **Legal pages:** fill the placeholders in `docs/legal/privacy.html` and `terms.html`, publish them, and get the Thai lawyer / PDPA review (see "Publish legal pages"). Both URLs must open before you submit.
 - **Sign in with Apple token revocation is not implemented yet.** App Store Guideline 5.1.1(v) expects an app with Sign in with Apple to revoke the user's Apple token when the account is deleted. `delete-account` does not do this yet. Add it (Apple REST `auth/revoke` with a client secret signed by your Sign in with Apple key) before you submit to App Review, or expect a rejection.
 - **Smoke-test the coach live:** run one real `weekly-coach` review and confirm the model accepts the structured-output schema for `changes` (no 400 from the Anthropic API) and that applying the changes works.
+- **Store contact details:** fill in the Support URL and the Copyright line in `docs/launch/store-listing.md` (`[SUPPORT URL]`, `[YEAR] [YOUR NAME OR BUSINESS]`), and use a dedicated support email, not a personal one.
+- **LICENSE holder:** `LICENSE` still names the Expo template's copyright holder (650 Industries). Replace it with your own name or business, or choose another licence, before the repo goes public.
 - **Demo account:** create it in the app, finish setup so it has a generated plan, and put the email and password into App Store Connect review notes (never into the repo).
 
 ### 1. Check the project

@@ -1,6 +1,6 @@
 # Store listing: First Million
 
-Copy for App Store Connect and Google Play. English and Thai. Character limits: name 30, subtitle 30, promotional text 170, keywords 100 (App Store), Play short description 80.
+Copy for App Store Connect and Google Play. English and Thai. Limits: name 30, subtitle 30, promotional text 170, keywords 100 (checked in UTF-8 bytes, because Thai letters take 3 bytes each; commas count), Play short description 80, Play full description 4000. See the length table at the end.
 
 First Million is a planning and habit tool. Nothing here, in the app or in the listing, promises or implies income. Do not add earnings claims, testimonials about money, or "guaranteed" wording.
 
@@ -24,7 +24,7 @@ First Million is a planning and habit tool. Nothing here, in the app or in the l
 
 **Name:** First Million
 
-**Subtitle (30):** Your first million, 30 minutes at a time
+**Subtitle (max 30 characters):** Your first ฿1M, 30 min a time
 
 **Promotional text (170):**
 Turn a big money goal into a plan you can follow. Get a personal plan built around your day, a weekly AI coach, and a clear next step in every 30-minute slot.
@@ -50,16 +50,20 @@ Your data stays yours. We send the AI no name and no email, and you can delete y
 
 First Million is a planning tool. It does not give financial advice and does not promise or guarantee any income or result.
 
-**Keywords (100):** `planner,habit,savings,goals,budget,money,routine,schedule,productivity,coach,daily,tracker`
+**Keywords (max 100 bytes):** `planner,habit,savings,goals,budget,money,routine,schedule,productivity,coach,daily,tracker`
 
 **What's new (1.0.0):**
 First release. Build your personal plan, follow it in 30-minute slots, and get a weekly coach review.
+
+**Google Play short description (max 80):** Plan your first million baht in 30-minute steps, with a weekly AI coach.
+
+**Google Play full description (max 4000):** same text as Description above.
 
 ## ไทย
 
 **ชื่อแอป:** First Million
 
-**คำโปรย (30):** แผนล้านแรก ทีละ 30 นาที
+**คำโปรย (สูงสุด 30 ตัวอักษร):** แผนล้านแรก ทีละ 30 นาที
 
 **ข้อความโปรโมต (170):**
 เปลี่ยนเป้าหมายเงินก้อนใหญ่ให้เป็นแผนที่ทำตามได้จริง ได้แผนส่วนตัวที่ออกแบบตามวันของคุณ โค้ช AI รายสัปดาห์ และก้าวถัดไปที่ชัดเจนในทุกช่วง 30 นาที
@@ -85,12 +89,15 @@ First Million คือแอปวางแผนและสร้างนิ
 
 First Million เป็นเครื่องมือวางแผน ไม่ใช่คำแนะนำทางการเงิน และไม่รับรองหรือสัญญาว่าจะได้รายได้หรือผลลัพธ์ใด ๆ
 
-**คีย์เวิร์ด (100):** `วางแผน,นิสัย,เงินเก็บ,เป้าหมาย,งบ,ออมเงิน,ตารางเวลา,โค้ช,รายวัน,ติดตาม,ล้านแรก`
+**คีย์เวิร์ด (สูงสุด 100 ไบต์):** `วางแผน,เงินเก็บ,เป้าหมาย,โค้ช,นิสัย`
 
 **มีอะไรใหม่ (1.0.0):**
 เวอร์ชันแรก สร้างแผนส่วนตัว ทำตามทีละช่อง 30 นาที และรับรีวิวจากโค้ชทุกสัปดาห์
 
-Check the keyword lengths before you paste (App Store counts commas): the English line is 91 characters, the Thai line is under 100.
+
+**Google Play short description (สูงสุด 80):** วางแผนเงินล้านแรกทีละ 30 นาที พร้อมโค้ช AI รายสัปดาห์
+
+**Google Play full description (สูงสุด 4000):** ใช้ข้อความเดียวกับคำอธิบายด้านบน
 
 ## Subscriptions (for App Review and the listing)
 
@@ -130,3 +137,18 @@ Support: [SUPPORT EMAIL]
 ```
 
 The founder creates the demo account, finishes setup so a plan exists, and fills the two placeholders in App Store Connect only. Never commit real credentials.
+
+## Length check
+
+Measured with `printf '%s' '<text>' | wc -c` (bytes) and `python3 -c 'print(len(s))'` (characters). App Store keywords are held to 100 bytes to be safe.
+
+| Field | Characters | UTF-8 bytes | Limit |
+|---|---|---|---|
+| EN subtitle | 29 | 31 | 30 chars |
+| TH subtitle | 23 | 59 | 30 chars |
+| EN keywords | 90 | 90 | 100 bytes |
+| TH keywords | 35 | 97 | 100 bytes |
+| EN Play short | 72 | 72 | 80 chars |
+| TH Play short | 53 | 141 | 80 chars |
+| EN full description | 1507 | 1507 | 4000 chars |
+| TH full description | 1241 | 3383 | 4000 chars |
