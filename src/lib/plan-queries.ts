@@ -1,7 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMemo } from 'react';
 
+import { ApplyError, applyInOrder } from '@/lib/apply-changes';
 import { toDay } from '@/lib/date';
+import { errorBody, PlanError, planErrorFrom } from '@/lib/function-errors';
 import { useI18n } from '@/lib/i18n';
 import { supabase } from '@/lib/supabase';
 import type { Period } from '@/lib/tasks';
@@ -66,20 +68,7 @@ export function useGoals() {
 /** Route param -> generation mode; anything but 'retune' is the first-setup mode */
 export const planModeFrom = (v: unknown): 'first' | 'retune' => (v === 'retune' ? 'retune' : 'first');
 
-/** limit_reached = Plus used today's plan generations (reason 'plan_daily'); nextAt = when they come back */
-export type PlanErrorCode = 'plus_required' | 'limit_reached' | 'profile_incomplete' | 'failed';
-
-export class PlanError extends Error {
-  constructor(
-    public code: PlanErrorCode,
-    message: string,
-    public nextAt?: string,
-  ) {
-    super(message);
-  }
-}
-
-const CODES: PlanErrorCode[] = ['plus_required', 'limit_reached', 'profile_incomplete', 'failed'];
+export { PlanError, type PlanErrorCode } from '@/lib/function-errors';
 
 /** Ask the generate-plan Edge Function for a plan. It can take up to ~2 minutes; there is no client timeout. */
 export function useGeneratePlan() {
@@ -88,13 +77,7 @@ export function useGeneratePlan() {
   return useMutation<{ periods: number; source: 'ai' | 'playbook' }, PlanError, { mode: 'first' | 'retune' }>({
     mutationFn: async ({ mode }) => {
       const { data, error } = await supabase.functions.invoke('generate-plan', { body: { mode, lang } });
-      if (error) {
-        let body: { error?: string; next_at?: string } = {};
-        const ctx = (error as { context?: unknown }).context;
-        if (ctx instanceof Response) body = await ctx.json().catch(() => ({}));
-        const code = CODES.find((c) => c === body.error) ?? 'failed';
-        throw new PlanError(code, error.message, typeof body.next_at === 'string' ? body.next_at : undefined);
-      }
+      if (error) throw planErrorFrom(await errorBody(error), error.message);
       return data as { periods: number; source: 'ai' | 'playbook' };
     },
     onSettled: () =>
@@ -153,15 +136,7 @@ export function useSavePeriod() {
   });
 }
 
-/** `index` = the change that failed (0-based); the ones before it were applied */
-export class ApplyError extends Error {
-  constructor(
-    public index: number,
-    message: string,
-  ) {
-    super(message);
-  }
-}
+export { ApplyError } from '@/lib/apply-changes';
 
 /** One coach change through supabase-js; RLS limits every write to the user's own rows */
 async function applyChange(c: PlanChange, periodId: string | null): Promise<void> {
@@ -218,14 +193,7 @@ export function useApplyChanges() {
         throw new ApplyError(0, (e as Error).message);
       }
       const active = periods.find((p) => periodStatus(p, today) === 'active') ?? null;
-      for (let i = 0; i < changes.length; i++) {
-        try {
-          await applyChange(changes[i], active?.id ?? null);
-        } catch (e) {
-          throw new ApplyError(i, (e as Error).message);
-        }
-      }
-      return changes.length;
+      return applyInOrder(changes, (c) => applyChange(c, active?.id ?? null));
     },
     onSettled: () =>
       Promise.all([

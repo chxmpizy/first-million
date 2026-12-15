@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import type { Lang } from '@/lib/i18n';
 import { addDays, toDay } from '@/lib/date';
+import { CoachError, coachErrorFrom, errorBody } from '@/lib/function-errors';
 import { entitlementKey, usePlus } from '@/lib/purchases';
 import { supabase } from '@/lib/supabase';
 import type { Task, TaskInput } from '@/lib/tasks';
@@ -501,18 +502,7 @@ export function useCoachAllowance(): {
   };
 }
 
-export type CoachLimitReason = 'free_monthly' | 'plus_daily';
-
-export class CoachError extends Error {
-  constructor(
-    public code: string,
-    message: string,
-    public nextAt?: string,
-    public reason?: CoachLimitReason,
-  ) {
-    super(message);
-  }
-}
+export { CoachError, type CoachLimitReason } from '@/lib/function-errors';
 
 /** Ask the coach for a new weekly review (calls the weekly-coach Edge Function) */
 export function useRequestCoachReview() {
@@ -520,14 +510,7 @@ export function useRequestCoachReview() {
   return useMutation({
     mutationFn: async (lang: Lang) => {
       const { data, error } = await supabase.functions.invoke('weekly-coach', { body: { lang, today: toDay() } });
-      if (error) {
-        // the function answers errors as JSON: { error, message?, reason?, next_at? }
-        let body: { error?: string; message?: string; next_at?: string; reason?: string } = {};
-        const ctx = (error as { context?: unknown }).context;
-        if (ctx instanceof Response) body = await ctx.json().catch(() => ({}));
-        const reason = body.reason === 'free_monthly' || body.reason === 'plus_daily' ? body.reason : undefined;
-        throw new CoachError(body.error ?? 'network', body.message ?? error.message, body.next_at, reason);
-      }
+      if (error) throw coachErrorFrom(await errorBody(error), error.message);
       return data as CoachReview & { remaining: number | null };
     },
     onSuccess: (review) => {

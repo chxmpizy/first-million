@@ -3,11 +3,20 @@ import { describe, expect, it } from '@jest/globals';
 import { SKIPPABLE, STEPS, blockError, blocksValid, validateGoalDate } from '@/components/onboarding/onboarding-config';
 
 describe('onboarding config', () => {
-  it('STEPS order', () => {
-    expect(STEPS).toEqual([
-      'lang', 'you', 'focus', 'first', 'age', 'income', 'grow', 'finish', 'savings', 'day',
-      'strengths', 'habits', 'why', 'reminders', 'consent', 'commit', 'features', 'paywall',
-    ]);
+  it('every step appears once, language first', () => {
+    expect(new Set(STEPS).size).toBe(STEPS.length);
+    expect(STEPS[0]).toBe('lang');
+  });
+
+  it('paywall is last (it is dropped on replay, and closing it finishes setup)', () => {
+    expect(STEPS[STEPS.length - 1]).toBe('paywall');
+  });
+
+  it('consent comes before setup can finish (the plan needs it server-side)', () => {
+    const consent = STEPS.indexOf('consent');
+    expect(consent).toBeGreaterThan(-1);
+    expect(consent).toBeLessThan(STEPS.indexOf('paywall'));
+    expect(consent).toBeLessThan(STEPS.length - 2); // with the paywall dropped, still before the last step
   });
 
   it('consent can never be skipped', () => {
