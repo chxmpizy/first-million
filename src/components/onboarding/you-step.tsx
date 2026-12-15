@@ -1,7 +1,7 @@
 import { StyleSheet } from 'react-native';
 
 import { AppText, Field } from '@/components/ui';
-import { Spacing } from '@/constants/theme';
+import { Spacing, tintAt } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useI18n, type TKey } from '@/lib/i18n';
 import type { Role } from '@/lib/queries';
@@ -38,10 +38,11 @@ export function YouStep({
       <AppText variant="label" muted style={styles.q}>
         {t('ob_role_q')}
       </AppText>
-      {ROLES.map((r) => (
+      {ROLES.map((r, n) => (
         <PillOption
           key={r}
           selected={role === r}
+          tint={tintAt(n)}
           label={t(`role_${r}` as TKey)}
           onPress={() => onRole(role === r ? null : r)}
         />

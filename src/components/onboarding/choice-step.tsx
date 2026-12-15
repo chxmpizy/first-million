@@ -1,3 +1,4 @@
+import { tintAt } from '@/constants/theme';
 import { useI18n, type TKey } from '@/lib/i18n';
 
 import { Footnote, PillOption } from './pill';
@@ -30,12 +31,13 @@ export function ChoiceStep({
   const { t } = useI18n();
   return (
     <StepBody title={t(title)} body={t(body)}>
-      {options.map((o) => {
+      {options.map((o, n) => {
         const on = value.includes(o);
         return (
           <PillOption
             key={o}
             multi={multi}
+            tint={tintAt(n)}
             selected={on}
             label={t(`${prefix}${o}` as TKey)}
             detail={withDetails?.includes(o) ? t(`${prefix}${o}_d` as TKey) : undefined}
