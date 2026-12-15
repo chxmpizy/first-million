@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { AuthApiError, AuthRetryableFetchError } from '@supabase/supabase-js';
 
 import { DeleteAccountError, deleteAccount, subscriptionUrl } from '@/lib/account';
 import { settingsPatchToRow } from '@/lib/queries';
@@ -62,12 +63,33 @@ describe('deleteAccount', () => {
     expect(mockSignOut).not.toHaveBeenCalled();
   });
 
-  it('on 401 with a failed refresh treats the account as gone and signs out locally', async () => {
+  it('on 401 with a refresh the auth server rejects (400/401) treats the account as gone and signs out locally', async () => {
     mockInvoke.mockResolvedValueOnce(httpError(401));
-    mockRefresh.mockResolvedValueOnce({ data: { session: null }, error: { message: 'invalid refresh token' } });
+    mockRefresh.mockResolvedValueOnce({
+      data: { session: null },
+      error: new AuthApiError('Invalid Refresh Token', 400, 'refresh_token_not_found'),
+    });
     await deleteAccount();
     expect(mockInvoke).toHaveBeenCalledTimes(1);
     expect(mockSignOut).toHaveBeenCalledWith({ scope: 'local' });
+  });
+
+  it('on 401 with a refresh that fails on the network throws and does not sign out', async () => {
+    mockInvoke.mockResolvedValueOnce(httpError(401));
+    mockRefresh.mockResolvedValueOnce({
+      data: { session: null },
+      error: new AuthRetryableFetchError('Failed to fetch', 0),
+    });
+    await expect(deleteAccount()).rejects.toBeInstanceOf(DeleteAccountError);
+    expect(mockSignOut).not.toHaveBeenCalled();
+    expect(mockClear).not.toHaveBeenCalled();
+  });
+
+  it('on 401 with a refresh that fails with a server error (500) throws and does not sign out', async () => {
+    mockInvoke.mockResolvedValueOnce(httpError(401));
+    mockRefresh.mockResolvedValueOnce({ data: { session: null }, error: new AuthApiError('boom', 500, undefined) });
+    await expect(deleteAccount()).rejects.toBeInstanceOf(DeleteAccountError);
+    expect(mockSignOut).not.toHaveBeenCalled();
   });
 
   it('other errors throw with the server message', async () => {
