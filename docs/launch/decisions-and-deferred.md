@@ -21,7 +21,7 @@ Written at the end of the public-launch build (branch worktree-public-launch). E
 - Apple token revocation stays a documented pre-submission task, not in the fix wave — needs the founder's .p8 key to verify — cost if wrong: App Review rejection until done
 - park final finding 8 (no second fix wave per process) and surface it to the founder as the first follow-up — not a security hole, user can retry reset — cost if wrong: a confused user on a rare failure
 
-## Open finding (parked)
+## Open finding (parked) — fixed later in 6ecd10d
 
 - Password reset: if `updateUser` fails after `verifyOtp` signs the user in, the login screen unmounts and the error is never shown — the user ends up signed in with the old password. Fix: hold the session in `src/lib/auth.tsx` while a recovery flag is set, or sign out and show the error from a mounted component.
 
@@ -61,3 +61,7 @@ Written at the end of the public-launch build (branch worktree-public-launch). E
 - Task 17: minor (deferred): review notif not rescheduled when permission granted later; module-level attempted/readyBanner survive user switch (reset on session end); banner lost if Today unmounts mid-request
 - Task 18: minor (deferred): EN Play full description is a pointer not pasted copy; double blank line in TH section
 - Final fix wave: minor (deferred): auto review since=planGeneratedAt skips the week after a Plus re-tune (use consentedAt/earlier); backfill misses users who already nulled plan_generated_at (one extra plan, one time); late event after TRANSFER can re-enable from-user
+
+## Code review pass (after the build)
+
+- Fixed: password-reset error lost (6ecd10d); offline account deletion reported as done (d0e260c); Plus re-tune bounced silently (dc48f2d); "Use the standard plan" now skips the AI — needs generate-plan redeploy (8ec5712); all 5 lint errors (408f304); dead code from the old Today/Weeks/Goals screens (1d87c34).
