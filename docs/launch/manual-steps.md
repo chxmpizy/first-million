@@ -123,3 +123,62 @@ Device check with a generated plan (iOS and Android):
 - Make one change fail (for a review with a move or remove plus another change, delete that task in the Supabase table editor first, then apply all): an alert says which change failed, the changes before it stay applied, nothing after it runs, and the screen matches the database.
 - An older review (from before this change) still shows its "Suggested tasks" cards with "Add to my list".
 - Both languages: switch to Thai and check the change labels, buttons and note.
+
+## Plus subscriptions (RevenueCat, Task 14)
+
+Purchases need a development build (Expo Go and web show "Subscriptions aren't available"). The `development` EAS profile has `developmentClient: true`, which needs `expo-dev-client`: run `npx expo install expo-dev-client` first if it is not in `package.json` yet.
+
+### Store products
+
+- **App Store Connect:** one subscription group "First Million Plus" with auto-renewable subscriptions `plus_monthly` (฿99 / 1 month) and `plus_yearly` (฿790 / 1 year) with an introductory offer: **free trial, 1 week** (7 days). Fill in localized names (en + th), review screenshot and review notes. Create an In-App Purchase key (for RevenueCat) and an App Store Connect API key if RevenueCat asks for one.
+- **Play Console:** subscriptions `plus_monthly` (base plan monthly, ฿99, auto-renewing) and `plus_yearly` (base plan yearly, ฿790) with an offer: **free trial 7 days**, eligibility "new customer acquisition". Link a Google Cloud service account to RevenueCat.
+- **Small Business Program:** enrol on the App Store (developer.apple.com/app-store/small-business-program) and turn on the 15% service fee tier on Play (it applies automatically to the first US$1M per year once you accept the terms in Play Console).
+
+### RevenueCat dashboard
+
+- Project "First Million" with an App Store app (bundle id `com.firstmillion.app`) and a Play Store app (package `com.firstmillion.app`).
+- Products `plus_monthly` and `plus_yearly` imported for both stores.
+- Entitlement identifier **`plus`**, attached to all four store products.
+- Offering marked **Current** (default) with two packages: **Monthly** (`$rc_monthly` → `plus_monthly`) and **Annual** (`$rc_annual` → `plus_yearly`). The app reads `offering.monthly` / `offering.annual` and shows the store's own prices.
+- Restore behaviour: keep the default "Transfer to new App User ID". Note: a TRANSFER webhook is ignored by the server, so if the same store account is restored under a *different* First Million login, that login gets Plus in the app (RevenueCat) but the server limits stay Free until the next renewal event. Expected to be rare; revisit if support sees it.
+- Public SDK keys (Project settings → API keys): put them in `.env` (and in EAS environment variables for builds):
+
+```bash
+EXPO_PUBLIC_RC_IOS_KEY=appl_xxxxxxxx
+EXPO_PUBLIC_RC_ANDROID_KEY=goog_xxxxxxxx
+```
+
+  Without them the app still runs; the Plus screen says subscriptions aren't available.
+
+### revenuecat-webhook Edge Function
+
+Pick a long random secret (for example `openssl rand -hex 32`), then from the repo root:
+
+```bash
+npx supabase secrets set REVENUECAT_WEBHOOK_SECRET=<secret>
+npx supabase functions deploy revenuecat-webhook --no-verify-jwt
+```
+
+`--no-verify-jwt` is needed because RevenueCat does not send a Supabase JWT; the function checks the shared secret itself.
+
+In RevenueCat → Integrations → Webhooks → Add:
+
+- URL: `https://<project-ref>.supabase.co/functions/v1/revenuecat-webhook`
+- Authorization header value: `Bearer <secret>` (RevenueCat sends it verbatim; include the word `Bearer`)
+- Environment: both sandbox and production; events: all.
+
+Checks:
+
+- "Send test event" in RevenueCat: the delivery shows `200 {"ignored":"event"}`.
+- `curl -X POST <url> -H "Authorization: Bearer wrong" -d '{}'` returns `401`. With the secret unset the function returns `500 {"error":"failed"}` (the log says which secret is missing).
+- A webhook for a user id that is not a UUID (anonymous `$RCAnonymousID:...`) returns `200 {"ignored":"event"}` and writes nothing.
+
+### Sandbox checks (device, development build)
+
+- **App Store sandbox:** sign in as a sandbox tester (Settings → Developer → Sandbox Apple Account). Finish setup or open the coach limit card → "Get Plus". The Plus screen shows the store prices (no hard-coded ฿), "7-day free trial, then ฿790.00 a year" on Yearly, the auto-renew terms, and Restore purchases (plus Terms / Privacy once Task 16 sets the URLs).
+- Buy Yearly. Within a minute the user's `entitlements` row has `plus = true`, `product_id = plus_yearly` and `expires_at` in the future, and the coach shows no "N of 4 left" count (unlimited).
+- On a second device signed in to the same First Million account, open the Plus screen → Restore purchases: "Plus is active again" and the coach is unlimited.
+- Cancel the sandbox subscription (Settings → Apple Account → Subscriptions). A CANCELLATION webhook arrives and the row stays `plus = true` until `expires_at`. After the sandbox period ends (yearly = 1 hour in sandbox), EXPIRATION sets `plus = false` and the coach returns to "N of 4 left this month".
+- Cancel the purchase sheet: nothing changes and no alert shows. Ask to Buy / pending payments show "waiting for approval".
+- **Play:** repeat with a license tester account on an internal testing track build.
+- Thai: switch language and check every line on the Plus screen and the last setup step.

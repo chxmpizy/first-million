@@ -21,7 +21,7 @@
  *     14. ConsentStep       AI + privacy consent (required)
  *     15. CommitStep        three promises
  *     16. FeaturesStep      "Your first million starts here"
- *     17. PaywallStep       Pro plan (UI only, first run only)
+ *     17. PaywallStep       Plus plan with store prices, buy / restore (first run only)
  *   (YouStep, name + role, comes right after the language step)
  *   footnote + PillButton at the bottom
  *
@@ -52,8 +52,11 @@ import {
   INCOMES,
   InterstitialStep,
   LangStep,
+  paywallCta,
+  PaywallLinks,
   PaywallPrice,
   PaywallStep,
+  PaywallTerms,
   PillButton,
   RemindersStep,
   SavingsStep,
@@ -61,6 +64,7 @@ import {
   SKIPPABLE,
   STEPS,
   StrengthsStep,
+  usePaywall,
   validateGoalDate,
   WhyStep,
   YouStep,
@@ -135,6 +139,8 @@ function Flow({ settings, latestSavings }: { settings: Settings; latestSavings: 
   const [reminderNotice, setReminderNotice] = useState<string | null>(null);
   const [savingReminders, setSavingReminders] = useState(false);
   const [plan, setPlan] = useState<Plan>('yearly');
+  // last step: buying (or restoring) Plus finishes setup; so does the close button
+  const pw = usePaywall(() => done());
 
   const deadline = mode === 'age' ? finishFrom(birthday, age) : isValidDay(date) ? date : null;
   const daysLeft = deadline ? daysBetween(new Date(), parseDay(deadline)) : null;
@@ -204,6 +210,7 @@ function Flow({ settings, latestSavings }: { settings: Settings; latestSavings: 
 
   function next() {
     if (step === 'reminders') saveReminders(reminders);
+    else if (step === 'paywall' && pw.offer) pw.buy(plan);
     else go();
   }
 
@@ -239,8 +246,8 @@ function Flow({ settings, latestSavings }: { settings: Settings; latestSavings: 
         ? last
           ? t('lets_go')
           : t('continue')
-        : step === 'paywall'
-          ? t('pw_cta')
+        : step === 'paywall' && pw.offer
+          ? paywallCta(t, pw.offer, plan)
           : t('continue');
 
   return (
@@ -331,7 +338,7 @@ function Flow({ settings, latestSavings }: { settings: Settings; latestSavings: 
 
           {step === 'features' ? <FeaturesStep /> : null}
 
-          {step === 'paywall' ? <PaywallStep plan={plan} onPlan={setPlan} /> : null}
+          {step === 'paywall' ? <PaywallStep plan={plan} onPlan={setPlan} offer={pw.offer} /> : null}
         </Animated.View>
       </ScrollView>
 
@@ -342,18 +349,15 @@ function Flow({ settings, latestSavings }: { settings: Settings; latestSavings: 
               {finish.error.message}
             </AppText>
           ) : null}
-          {step === 'paywall' ? <PaywallPrice plan={plan} /> : null}
+          {step === 'paywall' && pw.offer ? <PaywallPrice plan={plan} offer={pw.offer} /> : null}
           <PillButton
             label={label}
             onPress={next}
             disabled={!canContinue}
-            loading={(last && finish.isPending) || savingReminders}
+            loading={(last && finish.isPending) || savingReminders || (step === 'paywall' && (pw.buying || pw.loading))}
           />
-          {step === 'paywall' ? (
-            <AppText variant="caption" style={[styles.center, { marginTop: Spacing.md }]}>
-              {t('pw_note')}
-            </AppText>
-          ) : null}
+          {step === 'paywall' && pw.offer ? <PaywallTerms plan={plan} offer={pw.offer} /> : null}
+          {step === 'paywall' ? <PaywallLinks onRestore={pw.restore} restoring={pw.restoring} /> : null}
         </View>
       </View>
     </KeyboardAvoidingView>

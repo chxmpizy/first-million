@@ -16,6 +16,7 @@ import { Colors } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { AuthProvider, useAuth } from '@/lib/auth';
 import { I18nProvider } from '@/lib/i18n';
+import { configurePurchases } from '@/lib/purchases';
 import { useSettings } from '@/lib/queries';
 
 SplashScreen.preventAutoHideAsync();
@@ -57,6 +58,12 @@ function RootNavigator({ client }: { client: QueryClient }) {
   useEffect(() => {
     if (ready) SplashScreen.hideAsync().catch(() => {});
   }, [ready]);
+
+  // RevenueCat knows the user by their Supabase id (no-op without RC keys, in Expo Go and on web)
+  const userId = session?.user.id;
+  useEffect(() => {
+    if (userId) configurePurchases(userId);
+  }, [userId]);
 
   // ล้าง cache เมื่อออกจากระบบ
   useEffect(() => {

@@ -47,12 +47,10 @@ export const STEPS: Step[] = [
 /** Steps that show "Skip" top-right (skipping clears that answer). Consent can never be skipped */
 export const SKIPPABLE: Step[] = ['focus', 'age', 'income', 'savings', 'day', 'strengths', 'habits', 'why', 'reminders'];
 
-/** Show the Pro screen at the end of the first run (never on replay). UI only until purchases are wired */
+/** Show the Plus screen at the end of the first run (never on replay). Prices come from the store */
 export const SHOW_PAYWALL = true;
 
 export type Plan = 'monthly' | 'yearly';
-/** Placeholder prices in baht, change before launch */
-export const PAYWALL_PRICES = { monthly: 99, yearly: 790 } as const;
 
 /** "What matters most" answers; the ones in FOCUS_DETAILS show a line when picked */
 export const FOCUS = ['save', 'spend', 'income', 'business', 'other'] as const;

@@ -17,12 +17,19 @@ export { RemindersStep } from './reminders-step';
 export { TimeWheel } from './time-wheel';
 export { CommitStep } from './commit-step';
 export { FeaturesStep } from './features-step';
-export { PaywallStep, PaywallPrice } from './paywall-step';
+export {
+  PaywallStep,
+  PaywallPrice,
+  PaywallTerms,
+  PaywallLinks,
+  paywallCta,
+  usePaywall,
+  type Offer,
+} from './paywall-step';
 export {
   STEPS,
   SKIPPABLE,
   SHOW_PAYWALL,
-  PAYWALL_PRICES,
   FOCUS,
   FOCUS_DETAILS,
   AGES,

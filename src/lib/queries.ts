@@ -2,10 +2,11 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import type { Lang } from '@/lib/i18n';
 import { addDays, toDay } from '@/lib/date';
+import { entitlementKey, usePlus } from '@/lib/purchases';
 import { supabase } from '@/lib/supabase';
 import type { Task, TaskInput } from '@/lib/tasks';
 import type { PlanChange } from '@shared/changes';
-import { coachAllowance, isPlus, PLUS_DAILY, type Allowance, type Entitlement } from '@shared/limits';
+import { coachAllowance, PLUS_DAILY, type Allowance } from '@shared/limits';
 import type { Habit, Skill } from '@shared/playbooks';
 import type { Block, HHMM } from '@shared/slots';
 
@@ -472,7 +473,6 @@ export type CoachReview = {
 };
 
 const coachKey = ['coach'] as const;
-const entitlementKey = ['entitlement'] as const;
 
 /**
  * The latest reviews (newest first), used to show the last one and count the allowance.
@@ -495,15 +495,6 @@ export function useCoachReviews() {
   });
 }
 
-/** The user's Plus entitlement row (written only by the RevenueCat webhook); null = never subscribed */
-export function useEntitlement() {
-  return useQuery({
-    queryKey: entitlementKey,
-    queryFn: async (): Promise<Entitlement | null> =>
-      unwrap(await supabase.from('entitlements').select('plus, expires_at').maybeSingle()) as Entitlement | null,
-  });
-}
-
 /**
  * Coach reviews left, computed like the server does (coachAllowance in @shared/limits).
  * Only a hint for the UI: the weekly-coach function has the final say.
@@ -515,17 +506,16 @@ export function useCoachAllowance(): {
   error: Error | null;
 } {
   const reviews = useCoachReviews();
-  const ent = useEntitlement();
-  if (reviews.isLoading || ent.isLoading || !reviews.data) {
-    return { allowance: null, plus: false, isLoading: reviews.isLoading || ent.isLoading, error: reviews.error ?? ent.error };
+  const { plus, loading } = usePlus();
+  if (reviews.isLoading || loading || !reviews.data) {
+    return { allowance: null, plus: false, isLoading: reviews.isLoading || loading, error: reviews.error };
   }
   const now = new Date();
-  const plus = isPlus(ent.data ?? null, now);
   return {
     allowance: coachAllowance({ plus, createdAt: reviews.data.map((r) => r.created_at), now }),
     plus,
     isLoading: false,
-    error: ent.error,
+    error: null,
   };
 }
 
