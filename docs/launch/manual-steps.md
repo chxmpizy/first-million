@@ -248,3 +248,85 @@ On a real phone (notifications do not work in Expo Go on every OS; use a develop
 3. Free user with all 4 reviews of the month used: nothing happens, no error shown. Offline: nothing happens, no error shown.
 4. Changing the review day replaces the old notification (no two review notifications). Sign out: all notifications are cancelled; sign in again: the review notification returns once Settings load.
 5. The daily reminders switch and task reminders keep working next to it (all three kinds fire).
+
+## Release (Task 18)
+
+Do these in order. Everything here talks to Expo, Apple, Google or Supabase, so it is yours to run. Use `npx eas-cli@latest` for every EAS command. Run `npx eas-cli@latest login` once first.
+
+### 0. Blockers to clear before you submit
+
+- **Deploy all four Edge Functions**, and run `deno check` on each first:
+
+  ```bash
+  for f in generate-plan weekly-coach revenuecat-webhook delete-account; do deno check supabase/functions/$f/index.ts; done
+  npx supabase functions deploy generate-plan
+  npx supabase functions deploy weekly-coach
+  npx supabase functions deploy revenuecat-webhook --no-verify-jwt
+  npx supabase functions deploy delete-account
+  ```
+
+  Secrets: `ANTHROPIC_API_KEY`, `REVENUECAT_WEBHOOK_SECRET`, `REVENUECAT_SECRET_KEY` (see the sections above).
+- **Apply migration `0005_public.sql`** to the live Supabase project (SQL Editor, safe to re-run).
+- **Legal pages:** fill the placeholders in `docs/legal/privacy.html` and `terms.html`, publish them, and get the Thai lawyer / PDPA review (see "Publish legal pages"). Both URLs must open before you submit.
+- **Sign in with Apple token revocation is not implemented yet.** App Store Guideline 5.1.1(v) expects an app with Sign in with Apple to revoke the user's Apple token when the account is deleted. `delete-account` does not do this yet. Add it (Apple REST `auth/revoke` with a client secret signed by your Sign in with Apple key) before you submit to App Review, or expect a rejection.
+- **Smoke-test the coach live:** run one real `weekly-coach` review and confirm the model accepts the structured-output schema for `changes` (no 400 from the Anthropic API) and that applying the changes works.
+- **Demo account:** create it in the app, finish setup so it has a generated plan, and put the email and password into App Store Connect review notes (never into the repo).
+
+### 1. Check the project
+
+```bash
+npx expo-doctor
+npx jest && npx tsc --noEmit && npx expo lint
+```
+
+Expected: doctor 18/18, tests and typecheck pass. `expo lint` still shows 5 older errors (the `Notifications` / `AndroidImportance` import in `src/lib/reminders.ts` and others); none are new.
+
+### 2. EAS environment variables
+
+These are the only variables the app reads (`process.env.EXPO_PUBLIC_*`). They are public by design (publishable Supabase key, RevenueCat public SDK keys). Never put `service_role` or a secret key here. `eas.json` sets `environment` per profile, so create each variable for `production`, `preview` and `development`:
+
+```bash
+for env in production preview development; do
+  npx eas-cli@latest env:create --name EXPO_PUBLIC_SUPABASE_URL --value "https://<project-ref>.supabase.co" --environment $env --visibility plaintext
+  npx eas-cli@latest env:create --name EXPO_PUBLIC_SUPABASE_KEY --value "sb_publishable_xxx" --environment $env --visibility plaintext
+  npx eas-cli@latest env:create --name EXPO_PUBLIC_RC_IOS_KEY --value "appl_xxx" --environment $env --visibility plaintext
+  npx eas-cli@latest env:create --name EXPO_PUBLIC_RC_ANDROID_KEY --value "goog_xxx" --environment $env --visibility plaintext
+done
+npx eas-cli@latest env:list --environment production
+```
+
+### 3. Build
+
+`appVersionSource` is `remote` and production auto-increments the build number, so you never edit it by hand. Version is `1.0.0`. The first time, EAS asks to create iOS credentials and an Android keystore: let it.
+
+```bash
+npx eas-cli@latest build --profile production --platform all
+```
+
+Expected: both builds finish. For a device build with the dev client (Apple sign-in and purchases need a real device), use `--profile development`; `expo-dev-client` is installed for it.
+
+### 4. Submit to testing
+
+```bash
+npx eas-cli@latest submit --platform ios --profile production      # TestFlight
+npx eas-cli@latest submit --platform android --profile production  # Play internal track
+```
+
+Android submit needs a Google service account key configured first (EAS prompts) and the app created in Play Console with the first AAB uploaded once by hand. Then invite 20 to 50 beta testers (TestFlight external group, Play internal testers list).
+
+### 5. Release checklist (on a TestFlight build, then repeat key items on Android)
+
+- [ ] sign up, finish setup, plan-ready, Today shows the slots
+- [ ] complete a task, goal progress moves
+- [ ] coach review, apply changes
+- [ ] 5th free review in a month is blocked
+- [ ] sandbox purchase, coach becomes unlimited
+- [ ] Restore purchases brings Plus back
+- [ ] delete account (data gone, you are signed out)
+- [ ] Privacy and Terms links open (consent step, paywall, Settings)
+- [ ] Thai and English
+- [ ] light and dark mode
+
+### 6. Store listing
+
+Paste from `docs/launch/store-listing.md`. Fill App Privacy / Data safety from `docs/legal/store-privacy.md`. Add the subscriptions to the version for review.
