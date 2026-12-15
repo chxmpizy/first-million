@@ -350,7 +350,7 @@ Paste from `docs/launch/store-listing.md`. Fill App Privacy / Data safety from `
 
 ## Landing page
 
-The page is `docs/index.html` (Thai first, with an EN switch). GitHub Pages serves it from `docs/` (Settings → Pages → Deploy from a branch → `main`, folder `/docs`). The privacy and terms pages live next to it in `docs/legal/`.
+The page is `docs/index.html` (Thai first, with an EN switch). GitHub Pages serves it from `docs/` (Settings → Pages → Deploy from a branch → `master`, folder `/docs`). The privacy and terms pages live next to it in `docs/legal/`. See "Publish legal pages" above: free Pages needs a public repo, and everything under `docs/` (including specs and plans) becomes public; the landing page is what first makes that URL public.
 
 1. **Footer**: replace `© [YEAR] [YOUR NAME OR BUSINESS]` at the bottom of `docs/index.html`.
 2. **Waitlist form**: create a Tally or Google Forms form (collect the email only). Copy its public link.

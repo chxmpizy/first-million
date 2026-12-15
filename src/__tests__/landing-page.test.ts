@@ -30,6 +30,7 @@ function visibleText(lang: 'th' | 'en'): string {
   const body = html
     .replace(/<head>[\s\S]*?<\/head>/i, '')
     .replace(/<script[\s\S]*?<\/script>/gi, '');
+  // Swaps only the text directly after each tag (up to the next tag).
   const swapped = body.replace(/<[a-z][^>]*\sdata-(?:th|en)=[^>]*>[^<]*/gi, (m) => {
     const tag = m.slice(0, m.indexOf('>') + 1);
     const value = tag.match(new RegExp('\\sdata-' + lang + '="([^"]*)"'));
