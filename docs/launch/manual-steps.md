@@ -70,3 +70,17 @@ Device check (iOS and Android, light and dark mode), with a generated plan:
 - Search the built app text for the founder's personal roadmap (weeks, milestones, phases, rules): none appear in English or Thai.
 
 Founder one-off (not code): to get your own plan, sign in as yourself, finish setup so your profile is saved, and let setup generate the plan (or replay setup under Plan > Settings as a Plus user). The old personal roadmap is kept only as a writing source in `supabase/scripts/founder-roadmap/`.
+
+## Task reminder check
+
+Device check (iOS and Android; a development build, Expo Go cannot show local notifications on Android):
+
+- Open a task, set a start time 2 minutes from now, turn on "Remind me", save. The OS asks for notification permission once. The reminder fires 2 minutes later with only the task title (no body, no money figures).
+- Edit that task to start 5 minutes later: the old reminder does not fire, a new one fires at the new time.
+- Delete the task before it fires: nothing fires.
+- Turn "Remind me" off: nothing fires. With no start time the switch is disabled.
+- The three daily reminders (morning / day / evening) still fire after saving task reminders, and changing them in setup does not remove task reminders.
+- Times typed off the half hour (09:14) are saved as 09:00; 23:45 saves as 23:30.
+- Wake 08:00, bed 01:00: a 00:30 task reminder fires after midnight on the next calendar date.
+- A task that belongs to a goal shows "Goal: ..." in the editor (read-only).
+- Force-quit and reopen the app: pending reminders are still correct (rescheduled on start).

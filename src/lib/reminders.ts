@@ -3,6 +3,12 @@ import './storage-polyfill';
 import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
 
+import { reminderDates } from '@/lib/reminder-dates';
+import type { Period, Task } from '@/lib/tasks';
+import type { HHMM } from '@shared/slots';
+
+export { reminderDates } from '@/lib/reminder-dates';
+
 /**
  * Daily reminders (morning / during the day / evening).
  * Times are saved on this device and scheduled as local notifications, so no server is involved.
@@ -42,6 +48,14 @@ if (Platform.OS !== 'web') {
   });
 }
 
+async function ensureChannel() {
+  if (Platform.OS !== 'android') return;
+  await Notifications.setNotificationChannelAsync(CHANNEL, {
+    name: 'Daily reminders',
+    importance: Notifications.AndroidImportance.DEFAULT,
+  });
+}
+
 /**
  * Save the times and (re)schedule the notifications.
  * Asks for permission only when at least one reminder is on.
@@ -57,7 +71,13 @@ export async function applyReminders(
   }
   if (Platform.OS === 'web') return 'unsupported';
 
-  await Notifications.cancelAllScheduledNotificationsAsync();
+  // cancel the daily reminders only; per-task reminders (data.kind = 'task') are managed by applyTaskReminders
+  const pending = await Notifications.getAllScheduledNotificationsAsync();
+  await Promise.all(
+    pending
+      .filter((n) => n.content.data?.kind !== 'task')
+      .map((n) => Notifications.cancelScheduledNotificationAsync(n.identifier)),
+  );
   const active = SLOTS.filter((s) => r[s].on);
   if (!active.length) return 'ok';
 
@@ -65,12 +85,7 @@ export async function applyReminders(
   const perm = current.granted ? current : await Notifications.requestPermissionsAsync();
   if (!perm.granted) return 'denied';
 
-  if (Platform.OS === 'android') {
-    await Notifications.setNotificationChannelAsync(CHANNEL, {
-      name: 'Daily reminders',
-      importance: Notifications.AndroidImportance.DEFAULT,
-    });
-  }
+  await ensureChannel();
   for (const s of active) {
     await Notifications.scheduleNotificationAsync({
       content: text[s],
@@ -78,4 +93,59 @@ export async function applyReminders(
     });
   }
   return 'ok';
+}
+
+/** Ask for notification permission if not granted yet. Returns whether reminders can fire. */
+export async function ensureNotificationPermission(): Promise<boolean> {
+  if (Platform.OS === 'web') return false;
+  try {
+    const current = await Notifications.getPermissionsAsync();
+    if (current.granted) return true;
+    return (await Notifications.requestPermissionsAsync()).granted;
+  } catch {
+    return false;
+  }
+}
+
+// runs are chained so two quick saves never interleave their cancel + schedule steps
+let taskRemindersRun: Promise<unknown> = Promise.resolve();
+
+/**
+ * Replace all per-task reminders: cancel the previous ones (data.kind = 'task'), then schedule the next 7 days
+ * (at most 50). Never asks for permission; if it is not granted nothing is scheduled.
+ * The notification shows only the task title.
+ */
+export function applyTaskReminders(a: {
+  tasks: Task[];
+  periods: Map<string, Period>;
+  wake: HHMM;
+  bed: HHMM;
+  now?: Date;
+}): Promise<void> {
+  const run = async () => {
+    if (Platform.OS === 'web') return;
+    try {
+      const pending = await Notifications.getAllScheduledNotificationsAsync();
+      await Promise.all(
+        pending
+          .filter((n) => n.content.data?.kind === 'task')
+          .map((n) => Notifications.cancelScheduledNotificationAsync(n.identifier)),
+      );
+      const dates = reminderDates(a.tasks, a.now ?? new Date(), 7, a.wake, a.bed, a.periods);
+      if (!dates.length) return;
+      if (!(await Notifications.getPermissionsAsync()).granted) return;
+      await ensureChannel();
+      const byId = new Map(a.tasks.map((x) => [x.id, x]));
+      for (const d of dates) {
+        await Notifications.scheduleNotificationAsync({
+          content: { title: byId.get(d.taskId)?.title ?? '', data: { kind: 'task', taskId: d.taskId } },
+          trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: d.at, channelId: CHANNEL },
+        });
+      }
+    } catch {
+      /* reminders are best effort */
+    }
+  };
+  taskRemindersRun = taskRemindersRun.then(run, run);
+  return taskRemindersRun as Promise<void>;
 }

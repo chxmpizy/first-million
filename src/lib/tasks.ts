@@ -37,6 +37,12 @@ export const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 export const toMinutes = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
 
+/** Round to the nearest :00 / :30. 23:45 gives 23:30 (never 24:00). Invalid input is returned unchanged. */
+export function snapHalfHour(t: string): string {
+  if (!TIME_RE.test(t)) return t;
+  return fromMin(Math.min(Math.round(toMinutes(t) / 30) * 30, 23 * 60 + 30));
+}
+
 /**
  * Does this task happen on the given YYYY-MM-DD?
  * A task that belongs to a period only occurs inside that period's dates; if the period

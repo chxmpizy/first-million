@@ -62,7 +62,7 @@ export function CategoryTimeCard({
           <Field
             value={start}
             onChangeText={onStart}
-            placeholder={`${t('f_start')} 06:15`}
+            placeholder={`${t('f_start')} 06:30`}
             keyboardType="numbers-and-punctuation"
             maxLength={5}
             autoCorrect={false}
@@ -76,7 +76,7 @@ export function CategoryTimeCard({
           <Field
             value={end}
             onChangeText={onEnd}
-            placeholder={`${t('f_end')} 07:45`}
+            placeholder={`${t('f_end')} 07:30`}
             keyboardType="numbers-and-punctuation"
             maxLength={5}
             autoCorrect={false}

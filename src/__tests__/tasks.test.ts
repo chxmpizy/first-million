@@ -1,7 +1,7 @@
 import { describe, expect, it, jest } from '@jest/globals';
 
 import { planModeFrom } from '@/lib/plan-queries';
-import { occursOn, type Period, type Task } from '@/lib/tasks';
+import { occursOn, snapHalfHour, type Period, type Task } from '@/lib/tasks';
 
 jest.mock('@/lib/supabase', () => ({ supabase: {} }));
 
@@ -73,5 +73,17 @@ describe('planModeFrom', () => {
     expect(planModeFrom('retune')).toBe('retune');
     expect(planModeFrom('first')).toBe('first');
     expect(planModeFrom(undefined)).toBe('first');
+  });
+});
+
+describe('snapHalfHour', () => {
+  it('rounds to :00 or :30', () => {
+    expect(snapHalfHour('09:14')).toBe('09:00');
+    expect(snapHalfHour('09:15')).toBe('09:30');
+    expect(snapHalfHour('09:45')).toBe('10:00');
+  });
+  it('never gives 24:00', () => {
+    expect(snapHalfHour('23:45')).toBe('23:30');
+    expect(snapHalfHour('23:59')).toBe('23:30');
   });
 });

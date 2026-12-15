@@ -11,6 +11,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
 
+import { TaskReminderSync } from '@/components/task-reminder-sync';
 import { Colors } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { AuthProvider, useAuth } from '@/lib/auth';
@@ -71,6 +72,7 @@ function RootNavigator({ client }: { client: QueryClient }) {
         colors: { ...base.colors, background: c.background, card: c.surface, text: c.text, primary: c.primary, border: c.border },
       }}>
       <StatusBar style="auto" />
+      {session && !needsSetup ? <TaskReminderSync /> : null}
       <Stack screenOptions={{ headerShown: false, animation: 'fade' }}>
         <Stack.Protected guard={!!session && !needsSetup}>
           <Stack.Screen name="(tabs)" />
