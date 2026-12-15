@@ -26,7 +26,14 @@ function ReviewTapRouter() {
   const id = response?.notification.request.identifier;
   const kind = response?.notification.request.content.data?.kind;
   useEffect(() => {
-    if (id && kind === 'review') router.push('/coach');
+    if (!id || kind !== 'review') return;
+    router.push('/coach');
+    // handled: forget it, so a remount of this component doesn't open /coach again
+    try {
+      Notifications.clearLastNotificationResponse();
+    } catch {
+      // not available on this platform: nothing to clear
+    }
   }, [id, kind]);
   return null;
 }

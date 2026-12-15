@@ -2,7 +2,7 @@
  * Login screen.
  *
  * Parts (components in src/components/login/):
- *   Intro       3 welcome slides, shown once before the first login
+ *   Intro       welcome screen (wordmark, drawing, Begin), shown once before the first login
  *   LoginHero   light top half: language toggle + sample tasks
  *   LoginForm   dark bottom half: headline, Sign in / Create account (email + password),
  *               Sign in with Apple on iOS

@@ -30,3 +30,19 @@ export function validateRecovery(code: string, newPassword: string): RecoveryChe
   if (validateCredentials('a@b.co', newPassword, 'signup') === 'short_password') return 'short_password';
   return 'ok';
 }
+
+export type AuthErrorKey = 'err_rate_limit' | 'err_user_exists' | 'err_weak_password' | 'wrong_credentials' | 'reset_bad_code';
+
+const AUTH_ERROR_KEYS: Record<string, AuthErrorKey> = {
+  over_email_send_rate_limit: 'err_rate_limit',
+  user_already_exists: 'err_user_exists',
+  email_exists: 'err_user_exists',
+  weak_password: 'err_weak_password',
+  invalid_credentials: 'wrong_credentials',
+  otp_expired: 'reset_bad_code',
+};
+
+/** i18n key for a common Supabase auth error `code`, or null (then show the server's message) */
+export function authErrorKey(code: string | undefined): AuthErrorKey | null {
+  return (code && AUTH_ERROR_KEYS[code]) || null;
+}

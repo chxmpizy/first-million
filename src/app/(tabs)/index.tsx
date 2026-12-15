@@ -6,9 +6,11 @@
  *   2. WeekDayPicker   Mon–Sun pills to choose the day
  *   3. SummaryTiles    tasks done + focus time for that day
  *   4. HistoryCard     dark card: last 21 days bar chart + streak
- *   5. CoachCard       opens the AI weekly coach
- *   6. SlotList        the day as 30-minute slots with a Now card
- *   8. MinimumDayCard  the "minimum day" rule + your reasons
+ *   5. AutoReview      asks the coach for the weekly review when due, then a "ready" banner to /coach
+ *   6. CoachCard       opens the AI weekly coach
+ *   7. "Tasks" title   with a "+" button
+ *   8. SlotList        the day as 30-minute slots with a Now card, then untimed tasks
+ *   9. MinimumDayCard  the "minimum day" rule + your reasons
  *
  * This file only loads data and works out the numbers; the components just draw them.
  */

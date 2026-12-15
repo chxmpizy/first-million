@@ -1,2 +1,2 @@
-// Sections of the Goals tab (src/app/(tabs)/goals.tsx), top to bottom
+// Savings card, shown at the top of the Plan tab (src/app/(tabs)/plan.tsx)
 export { SavingsCard } from './savings-card';

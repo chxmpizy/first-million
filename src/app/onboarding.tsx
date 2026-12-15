@@ -170,6 +170,7 @@ function Flow({ settings, latestSavings }: { settings: Settings; latestSavings: 
             : true;
 
   function done() {
+    if (finish.isPending) return; // a second tap (Continue, or closing the paywall) would save twice
     saveProfile({ focus, ageRange: ageRange[0] ?? null, income: income[0] ?? null });
     finish.mutate(
       {

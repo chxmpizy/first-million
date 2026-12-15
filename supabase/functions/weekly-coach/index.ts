@@ -449,8 +449,11 @@ function buildStats(a: {
   const done = new Set(a.logs.map((l) => `${l.day}_${l.habit_id}`));
   const days = Array.from({ length: 7 }, (_, i) => shift(today, i - 6));
   const occurs = (t: TaskRow, d: string) => {
-    const p = t.period_id ? periodById.get(t.period_id) : undefined;
-    if (p && periodStatus(p, d) !== 'active') return false;
+    // like the app's occursOn: a task whose period is missing (deleted, or not loaded) never occurs
+    if (t.period_id) {
+      const p = periodById.get(t.period_id);
+      if (!p || periodStatus(p, d) !== 'active') return false;
+    }
     return t.day ? t.day === d : (t.days ?? []).includes(weekdayOf(d));
   };
   const perTask = a.tasks

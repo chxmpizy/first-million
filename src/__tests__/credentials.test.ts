@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@jest/globals';
 
-import { MIN_PASSWORD, validateCredentials, validateRecovery } from '@/lib/credentials';
+import { authErrorKey, MIN_PASSWORD, validateCredentials, validateRecovery } from '@/lib/credentials';
 
 describe('validateCredentials', () => {
   it('sign-up needs at least 8 characters', () => {
@@ -34,5 +34,21 @@ describe('validateRecovery', () => {
   it('needs a new password of at least 8 characters (same rule as sign-up)', () => {
     expect(validateRecovery('123456', '1234567')).toBe('short_password');
     expect(validateRecovery('123456', '12345678')).toBe('ok');
+  });
+});
+
+describe('authErrorKey', () => {
+  it('maps common Supabase auth error codes to i18n keys', () => {
+    expect(authErrorKey('over_email_send_rate_limit')).toBe('err_rate_limit');
+    expect(authErrorKey('user_already_exists')).toBe('err_user_exists');
+    expect(authErrorKey('email_exists')).toBe('err_user_exists');
+    expect(authErrorKey('weak_password')).toBe('err_weak_password');
+    expect(authErrorKey('invalid_credentials')).toBe('wrong_credentials');
+    expect(authErrorKey('otp_expired')).toBe('reset_bad_code');
+  });
+
+  it('unknown or missing codes give null (the caller shows the raw message)', () => {
+    expect(authErrorKey('unexpected_failure')).toBeNull();
+    expect(authErrorKey(undefined)).toBeNull();
   });
 });

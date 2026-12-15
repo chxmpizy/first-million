@@ -5,7 +5,7 @@ import Animated, { FadeInUp } from 'react-native-reanimated';
 import { AppText, Button, Field, Segmented } from '@/components/ui';
 import { Colors, Radius, Spacing } from '@/constants/theme';
 import { ThemeOverride, useTheme } from '@/hooks/use-theme';
-import { MIN_PASSWORD, validateCredentials, validateRecovery, type AuthMode } from '@/lib/credentials';
+import { authErrorKey, MIN_PASSWORD, validateCredentials, validateRecovery, type AuthMode } from '@/lib/credentials';
 import { useI18n } from '@/lib/i18n';
 import { notify } from '@/lib/notify';
 import { completePasswordReset } from '@/lib/password-reset';
@@ -38,6 +38,12 @@ export function LoginForm() {
   const [code, setCode] = useState('');
   const [newPassword, setNewPassword] = useState('');
 
+  /** a Supabase auth error in the user's language when we know its code, else the server's message */
+  const authMessage = (e: { message: string; code?: string }) => {
+    const key = authErrorKey(e.code);
+    return key ? t(key) : e.message;
+  };
+
   function switchMode(m: AuthMode) {
     setMode(m);
     setError(null);
@@ -60,7 +66,7 @@ export function LoginForm() {
     setLoading(true);
     const { error: err } = await supabase.auth.resetPasswordForEmail(email.trim());
     setLoading(false);
-    if (err) return setError(err.message);
+    if (err) return setError(authMessage(err));
     setReset('code');
     setInfo(t('reset_code_sent'));
   }
@@ -79,7 +85,8 @@ export function LoginForm() {
     if (out.step === 'verify') return setError(t('reset_bad_code'));
     // verifyOtp had signed in, so this screen may be gone: completePasswordReset signed out again
     // and an alert survives the switch back to login
-    notify(t('reset_title'), t('reset_save_failed'));
+    const key = authErrorKey(out.code);
+    notify(t('reset_title'), key ? `${t(key)} ${t('reset_save_failed')}` : t('reset_save_failed'));
   }
 
   async function submit() {
@@ -93,12 +100,12 @@ export function LoginForm() {
     if (mode === 'signin') {
       const { error: err } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
       setLoading(false);
-      if (err) setError(err.message === 'Invalid login credentials' ? t('wrong_credentials') : err.message);
+      if (err) setError(err.message === 'Invalid login credentials' ? t('wrong_credentials') : authMessage(err));
       return;
     }
     const { data, error: err } = await supabase.auth.signUp({ email: email.trim(), password });
     setLoading(false);
-    if (err) return setError(err.message);
+    if (err) return setError(authMessage(err));
     // with email confirmation on there is no session yet: the user confirms, then signs in
     if (!data.session) {
       setInfo(t('signup_check_email'));
