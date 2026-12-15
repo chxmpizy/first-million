@@ -6,7 +6,10 @@
 // playbook fallback. save_plan() writes it in one transaction.
 //
 // Responses: 200 { periods, source } · 400 { error: 'profile_incomplete' } · 401 { error: 'unauthorized' }
-//            403 { error: 'plus_required' } · 500 { error: 'failed' }
+//            403 { error: 'plus_required' } (Free, plan already made)
+//            429 { error: 'limit_reached', reason: 'plan_daily', next_at } (Plus, PLUS_PLAN_DAILY used today)
+//            500 { error: 'failed' }
+// Generations are counted in plan_generations (service role only); save_plan() re-checks the limit.
 //
 // Secrets (set with `supabase secrets set`):
 //   ANTHROPIC_API_KEY    optional: without it every plan comes from the playbook fallback
@@ -17,9 +20,9 @@ import Anthropic from '@anthropic-ai/sdk';
 import { createClient } from '@supabase/supabase-js';
 
 import { remainingBudget, shouldRetry, type AttemptOutcome } from '../_shared/budget.ts';
-import { canGeneratePlan, isPlus } from '../_shared/limits.ts';
+import { bangkokDayStart, canGeneratePlan, isPlus, nextBangkokDayStart } from '../_shared/limits.ts';
 import { fallbackPlan, planJsonSchema, validatePlan, type DraftPlan, type PlanProfile } from '../_shared/plan.ts';
-import { pickPlaybook, playbookById, type Playbook } from '../_shared/playbooks.ts';
+import { pickPlaybook, type Playbook } from '../_shared/playbooks.ts';
 import { bangkokToday, profileFromSettings } from '../_shared/profile.ts';
 import { freeSlots } from '../_shared/slots.ts';
 
@@ -204,7 +207,7 @@ Deno.serve(async (req) => {
   const today = bangkokToday(now);
 
   // load
-  const [settings, nw, ent] = await Promise.all([
+  const [settings, nw, ent, gensAll, gensToday] = await Promise.all([
     db.from('settings').select('*').eq('user_id', userId).maybeSingle(),
     db
       .from('money_entries')
@@ -215,8 +218,14 @@ Deno.serve(async (req) => {
       .limit(1)
       .maybeSingle(),
     db.from('entitlements').select('plus, expires_at').eq('user_id', userId).maybeSingle(),
+    db.from('plan_generations').select('id', { count: 'exact', head: true }).eq('user_id', userId),
+    db
+      .from('plan_generations')
+      .select('id', { count: 'exact', head: true })
+      .eq('user_id', userId)
+      .gte('created_at', bangkokDayStart(now).toISOString()),
   ]);
-  for (const r of [settings, nw, ent]) {
+  for (const r of [settings, nw, ent, gensAll, gensToday]) {
     if (r.error) {
       console.error('generate-plan: load failed', r.error.message);
       return json({ error: 'failed' }, 500);
@@ -224,19 +233,25 @@ Deno.serve(async (req) => {
   }
   const row = (settings.data ?? null) as Record<string, unknown> | null;
 
-  // gate
+  // gate: counted from plan_generations (the user can't write it), before any AI spend
   const plus = isPlus((ent.data ?? null) as { plus: boolean; expires_at: string | null } | null, now);
-  const planGeneratedAt = typeof row?.plan_generated_at === 'string' ? row.plan_generated_at : null;
-  if (!canGeneratePlan({ plus, planGeneratedAt })) return json({ error: 'plus_required' }, 403);
+  const limited = (reason: 'plus_required' | 'plan_daily') =>
+    reason === 'plus_required'
+      ? json({ error: 'plus_required' }, 403)
+      : json({ error: 'limit_reached', reason: 'plan_daily', next_at: nextBangkokDayStart(new Date()).toISOString() }, 429);
+  const gate = canGeneratePlan({ plus, lifetimeCount: gensAll.count ?? 0, todayCount: gensToday.count ?? 0 });
+  if (!gate.allowed) return limited(gate.reason);
+
+  // consent is required server-side too (the app only reaches here after the consent step)
+  if (typeof row?.consent_version !== 'string' || !row.consent_version) return json({ error: 'profile_incomplete' }, 400);
 
   const balanceNum = nw.data ? Number((nw.data as { amount: unknown }).amount) : NaN;
   const profile = profileFromSettings(row, Number.isFinite(balanceNum) ? balanceNum : null, lang);
   if (!profile || profile.goalDate <= today) return json({ error: 'profile_incomplete' }, 400);
 
-  // playbook: keep the stored one, else pick by skills and store it
-  const stored = typeof row?.playbook_id === 'string' ? playbookById(row.playbook_id) : undefined;
-  const playbook = stored ?? pickPlaybook(profile.skills);
-  if (!stored) {
+  // playbook: always picked from the current skills; stored when it changes
+  const playbook = pickPlaybook(profile.skills);
+  if (row?.playbook_id !== playbook.id || row?.playbook_version !== playbook.version) {
     const upd = await db
       .from('settings')
       .update({ playbook_id: playbook.id, playbook_version: playbook.version })
@@ -249,11 +264,21 @@ Deno.serve(async (req) => {
   const fallback = () => fallbackPlan(profile, playbook, today);
   let plan: DraftPlan = (apiKey ? await aiPlan(apiKey, playbook, profile, today, startMs) : null) ?? fallback();
 
-  let saved = await db.rpc('save_plan', { p_user: userId, p_from: today, p_plan: plan });
+  // save_plan re-checks the limit under a per-user lock and raises 'plan_limit_reached: <reason>'
+  const save = () => db.rpc('save_plan', { p_user: userId, p_from: today, p_plan: plan, p_plus: plus });
+  const overLimit = (e: { message: string } | null) => {
+    const m = e?.message.match(/plan_limit_reached: (plus_required|plan_daily)/);
+    return m ? (m[1] as 'plus_required' | 'plan_daily') : null;
+  };
+  let saved = await save();
+  let over = overLimit(saved.error);
+  if (over) return limited(over);
   if (saved.error && plan.source === 'ai') {
     console.error('generate-plan: saving AI plan failed, using playbook', saved.error.message);
     plan = fallback();
-    saved = await db.rpc('save_plan', { p_user: userId, p_from: today, p_plan: plan });
+    saved = await save();
+    over = overLimit(saved.error);
+    if (over) return limited(over);
   }
   if (saved.error) {
     console.error('generate-plan: save_plan failed', saved.error.message);

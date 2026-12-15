@@ -2,6 +2,7 @@
  * Shown right after setup. Builds the plan (generate-plan Edge Function, up to ~2 minutes), then
  * shows the first period, its goals, today's first tasks and the playbook's first principles.
  * A Free user replaying setup gets `plus_required`: skip quietly, keep the current plan.
+ * A Plus user who used today's plan builds gets `limit_reached`: say when they come back.
  */
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useRef } from 'react';
@@ -18,11 +19,12 @@ import { PlanError, planModeFrom, useGeneratePlan, useGoals, usePeriodMap, usePe
 import { useSettings, useTasks } from '@/lib/queries';
 import { occursOn, sortTasks } from '@/lib/tasks';
 import { playbookById } from '@shared/playbooks';
+import { bangkokToday } from '@shared/profile';
 
 export default function PlanReadyScreen() {
   const c = useTheme();
   const insets = useSafeAreaInsets();
-  const { t, lang, short } = useI18n();
+  const { t, lang, short, long } = useI18n();
   const { mode: modeParam } = useLocalSearchParams<{ mode?: string }>();
   const initialMode = planModeFrom(modeParam);
   const generate = useGeneratePlan();
@@ -80,6 +82,25 @@ export default function PlanReadyScreen() {
         <AppText muted style={styles.text}>
           {t('pr_generating_sub')}
         </AppText>
+      </View>,
+    );
+  }
+
+  if (generate.isError && generate.error.code === 'limit_reached') {
+    const nextAt = generate.error.nextAt;
+    // limits reset at 00:00 Bangkok time: show that calendar date whatever the phone's time zone
+    const date = nextAt ? long(parseDay(bangkokToday(new Date(nextAt)))) : null;
+    return wrap(
+      <View style={[styles.center, { paddingBottom: insets.bottom + Spacing.lg }]}>
+        <AppText variant="title" style={styles.text}>
+          {t('pr_limit_title')}
+        </AppText>
+        <AppText muted style={styles.text}>
+          {date ? t('pr_limit_body', { date }) : t('pr_limit_body_later')}
+        </AppText>
+        <View style={styles.actions}>
+          <PillButton label={t('pr_skip')} onPress={() => router.replace('/(tabs)')} />
+        </View>
       </View>,
     );
   }

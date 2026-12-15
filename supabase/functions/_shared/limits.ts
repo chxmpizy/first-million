@@ -12,9 +12,18 @@ export function isPlus(e: Entitlement | null, now: Date): boolean {
   return Number.isFinite(end) && end > now.getTime();
 }
 
-/** Free users get one plan (at first setup); Plus users can re-tune any time */
-export function canGeneratePlan(a: { plus: boolean; planGeneratedAt: string | null }): boolean {
-  return a.plus || a.planGeneratedAt === null;
+/** Plus: plan generations per Bangkok day (the server re-checks this inside save_plan) */
+export const PLUS_PLAN_DAILY = 3;
+
+export type PlanAllowance = { allowed: true } | { allowed: false; reason: 'plus_required' | 'plan_daily' };
+
+/**
+ * Free users get one plan ever (at first setup); Plus users get PLUS_PLAN_DAILY per Bangkok day.
+ * Counts come from public.plan_generations (rows only the service role can write), never from settings.
+ */
+export function canGeneratePlan(a: { plus: boolean; lifetimeCount: number; todayCount: number }): PlanAllowance {
+  if (!a.plus) return a.lifetimeCount === 0 ? { allowed: true } : { allowed: false, reason: 'plus_required' };
+  return a.todayCount < PLUS_PLAN_DAILY ? { allowed: true } : { allowed: false, reason: 'plan_daily' };
 }
 
 /* ---------- coach limits ---------- */
@@ -45,6 +54,11 @@ export function bangkokMonthStart(now: Date): Date {
 export function bangkokDayStart(now: Date): Date {
   const { y, m, d } = bkkParts(now);
   return new Date(Date.UTC(y, m, d) - OFFSET_MS);
+}
+
+/** 00:00 of the next Bangkok day, as a UTC instant */
+export function nextBangkokDayStart(now: Date): Date {
+  return new Date(bangkokDayStart(now).getTime() + DAY_MS);
 }
 
 /** 00:00 on the 1st of the next Bangkok month, as a UTC instant */

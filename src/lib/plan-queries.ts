@@ -66,18 +66,20 @@ export function useGoals() {
 /** Route param -> generation mode; anything but 'retune' is the first-setup mode */
 export const planModeFrom = (v: unknown): 'first' | 'retune' => (v === 'retune' ? 'retune' : 'first');
 
-export type PlanErrorCode = 'plus_required' | 'profile_incomplete' | 'failed';
+/** limit_reached = Plus used today's plan generations (reason 'plan_daily'); nextAt = when they come back */
+export type PlanErrorCode = 'plus_required' | 'limit_reached' | 'profile_incomplete' | 'failed';
 
 export class PlanError extends Error {
   constructor(
     public code: PlanErrorCode,
     message: string,
+    public nextAt?: string,
   ) {
     super(message);
   }
 }
 
-const CODES: PlanErrorCode[] = ['plus_required', 'profile_incomplete', 'failed'];
+const CODES: PlanErrorCode[] = ['plus_required', 'limit_reached', 'profile_incomplete', 'failed'];
 
 /** Ask the generate-plan Edge Function for a plan. It can take up to ~2 minutes; there is no client timeout. */
 export function useGeneratePlan() {
@@ -87,11 +89,11 @@ export function useGeneratePlan() {
     mutationFn: async ({ mode }) => {
       const { data, error } = await supabase.functions.invoke('generate-plan', { body: { mode, lang } });
       if (error) {
-        let body: { error?: string } = {};
+        let body: { error?: string; next_at?: string } = {};
         const ctx = (error as { context?: unknown }).context;
         if (ctx instanceof Response) body = await ctx.json().catch(() => ({}));
         const code = CODES.find((c) => c === body.error) ?? 'failed';
-        throw new PlanError(code, error.message);
+        throw new PlanError(code, error.message, typeof body.next_at === 'string' ? body.next_at : undefined);
       }
       return data as { periods: number; source: 'ai' | 'playbook' };
     },

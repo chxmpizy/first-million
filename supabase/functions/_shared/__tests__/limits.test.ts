@@ -2,25 +2,47 @@ import {
   BKK_OFFSET_MIN,
   FREE_MONTHLY,
   PLUS_DAILY,
+  PLUS_PLAN_DAILY,
   bangkokDayStart,
   bangkokMonthStart,
   canGeneratePlan,
   coachAllowance,
   isPlus,
+  nextBangkokDayStart,
 } from '../limits';
 
 const NOW = new Date('2026-12-15T12:00:00Z');
 
-test('canGeneratePlan: free user without a plan may generate', () => {
-  expect(canGeneratePlan({ plus: false, planGeneratedAt: null })).toBe(true);
+test('PLUS_PLAN_DAILY is 3', () => {
+  expect(PLUS_PLAN_DAILY).toBe(3);
 });
 
-test('canGeneratePlan: free user with a plan may not generate again', () => {
-  expect(canGeneratePlan({ plus: false, planGeneratedAt: '2026-12-01T00:00:00Z' })).toBe(false);
+test('canGeneratePlan: Free with no plan generated yet may generate', () => {
+  expect(canGeneratePlan({ plus: false, lifetimeCount: 0, todayCount: 0 })).toEqual({ allowed: true });
 });
 
-test('canGeneratePlan: plus user may re-tune', () => {
-  expect(canGeneratePlan({ plus: true, planGeneratedAt: '2026-12-01T00:00:00Z' })).toBe(true);
+test('canGeneratePlan: Free with one plan already may not generate again', () => {
+  expect(canGeneratePlan({ plus: false, lifetimeCount: 1, todayCount: 0 })).toEqual({
+    allowed: false,
+    reason: 'plus_required',
+  });
+});
+
+test('canGeneratePlan: Plus with 2 today may, with 3 today may not', () => {
+  expect(canGeneratePlan({ plus: true, lifetimeCount: 5, todayCount: 2 })).toEqual({ allowed: true });
+  expect(canGeneratePlan({ plus: true, lifetimeCount: 5, todayCount: 3 })).toEqual({
+    allowed: false,
+    reason: 'plan_daily',
+  });
+});
+
+test('canGeneratePlan: Plus with many older plans but none today may', () => {
+  expect(canGeneratePlan({ plus: true, lifetimeCount: 40, todayCount: 0 })).toEqual({ allowed: true });
+});
+
+test('nextBangkokDayStart is the next 00:00 Bangkok', () => {
+  expect(nextBangkokDayStart(new Date('2026-12-15T12:00:00Z')).toISOString()).toBe('2026-12-15T17:00:00.000Z');
+  expect(nextBangkokDayStart(new Date('2026-12-15T17:00:00Z')).toISOString()).toBe('2026-12-16T17:00:00.000Z');
 });
 
 test('isPlus false after expiry', () => {
