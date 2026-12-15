@@ -23,24 +23,33 @@ export async function signOut(): Promise<void> {
 
 export class DeleteAccountError extends Error {}
 
+function statusOf(error: unknown): number | null {
+  const ctx = (error as { context?: unknown } | null)?.context;
+  return ctx instanceof Response ? ctx.status : null;
+}
+
 /**
  * Delete the signed-in user's account and all their data (delete-account Edge Function), then sign
  * out locally. Throws DeleteAccountError if the server did not delete the account.
  */
 export async function deleteAccount(): Promise<void> {
-  const { error } = await supabase.functions.invoke('delete-account', { method: 'POST' });
+  const invoke = () => supabase.functions.invoke('delete-account', { method: 'POST' });
+  let { error } = await invoke();
+  // 401: maybe just an expired access token. Refresh and retry once; only if the refresh fails is the
+  // account (or this session) gone, and then we just finish signing out here.
+  if (error && statusOf(error) === 401) {
+    const refreshed = await supabase.auth.refreshSession();
+    if (refreshed.error || !refreshed.data?.session) error = null;
+    else ({ error } = await invoke());
+  }
   if (error) {
     let message = error.message;
     const ctx = (error as { context?: unknown }).context;
-    // 401: the account is already gone (or this session is dead): just finish signing out here
-    const gone = ctx instanceof Response && ctx.status === 401;
-    if (!gone) {
-      if (ctx instanceof Response) {
-        const body = (await ctx.json().catch(() => ({}))) as { message?: string; error?: string };
-        message = body.message ?? body.error ?? message;
-      }
-      throw new DeleteAccountError(message);
+    if (ctx instanceof Response) {
+      const body = (await ctx.json().catch(() => ({}))) as { message?: string; error?: string };
+      message = body.message ?? body.error ?? message;
     }
+    throw new DeleteAccountError(message);
   }
   await logOutPurchases();
   await clearLocalUserData();
