@@ -1,8 +1,8 @@
 import './storage-polyfill';
 
 /**
- * Answers from the onboarding questions that only shape the app's tone (focus, age, income).
- * Kept on this device only, never sent to the server.
+ * Local copy of the onboarding focus / age / income answers (they pre-fill the setup replay).
+ * Age range and income are also saved to Supabase (settings.age_range, settings.monthly_income); focus stays here only.
  */
 export type Profile = {
   focus: string[];
@@ -27,5 +27,14 @@ export function saveProfile(p: Profile) {
     localStorage.setItem(KEY, JSON.stringify(p));
   } catch {
     /* not remembered, that's fine */
+  }
+}
+
+/** Forget the prefill (sign-out / account deletion: the next account starts blank) */
+export function clearProfile() {
+  try {
+    localStorage.removeItem(KEY);
+  } catch {
+    /* nothing stored */
   }
 }

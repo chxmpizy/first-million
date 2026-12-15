@@ -2,11 +2,12 @@
  * Login screen.
  *
  * Parts (components in src/components/login/):
- *   Intro       3 welcome slides, shown once before the first login
+ *   Intro       welcome screen (wordmark, drawing, Begin), shown once before the first login
  *   LoginHero   light top half: language toggle + sample tasks
- *   LoginForm   dark bottom half: headline, email, password, Sign in
+ *   LoginForm   dark bottom half: headline, Sign in / Create account (email + password),
+ *               Sign in with Apple on iOS
  *
- * Single-user app: no sign-up. Create the account in Supabase → Authentication → Users
+ * Sign-up is open (Supabase → Authentication → "Allow new users to sign up"; see README).
  */
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';

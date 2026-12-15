@@ -27,10 +27,4 @@ export function daysBetween(a: Date, b: Date): number {
   return Math.round((day(b) - day(a)) / 86_400_000);
 }
 
-export const thaiShort = (d: Date) =>
-  d.toLocaleDateString('th-TH-u-ca-gregory', { day: 'numeric', month: 'short' });
-
-export const thaiLong = (d: Date) =>
-  d.toLocaleDateString('th-TH-u-ca-gregory', { weekday: 'long', day: 'numeric', month: 'long' });
-
 export const baht = (n: number) => '฿' + Math.round(n).toLocaleString('en-US');

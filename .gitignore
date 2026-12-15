@@ -47,3 +47,5 @@ example
 
 # supabase cli local state
 supabase/.temp/
+
+.claude/worktrees

@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import { CATEGORY_ICON, categoryLabel } from '@/components/task-item';
 import { AppText, Card, Field, Icon, PressableScale } from '@/components/ui';
 import { CategoryColors, Radius, Spacing } from '@/constants/theme';
-import { CATEGORIES, type Category } from '@/data/default-tasks';
+import { CATEGORIES, type Category } from '@/lib/tasks';
 import { useTheme } from '@/hooks/use-theme';
 import { useI18n } from '@/lib/i18n';
 
@@ -62,7 +62,7 @@ export function CategoryTimeCard({
           <Field
             value={start}
             onChangeText={onStart}
-            placeholder={`${t('f_start')} 06:15`}
+            placeholder={`${t('f_start')} 06:30`}
             keyboardType="numbers-and-punctuation"
             maxLength={5}
             autoCorrect={false}
@@ -76,7 +76,7 @@ export function CategoryTimeCard({
           <Field
             value={end}
             onChangeText={onEnd}
-            placeholder={`${t('f_end')} 07:45`}
+            placeholder={`${t('f_end')} 07:30`}
             keyboardType="numbers-and-punctuation"
             maxLength={5}
             autoCorrect={false}

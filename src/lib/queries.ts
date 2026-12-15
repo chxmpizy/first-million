@@ -1,18 +1,21 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
-import { DEFAULT_TASKS, type Pack } from '@/data/default-tasks';
-import { DEFAULT_DEADLINE } from '@/data/roadmap';
 import type { Lang } from '@/lib/i18n';
-import { toDay } from '@/lib/date';
+import { addDays, toDay } from '@/lib/date';
+import { CoachError, coachErrorFrom, errorBody } from '@/lib/function-errors';
+import { entitlementKey, usePlus } from '@/lib/purchases';
 import { supabase } from '@/lib/supabase';
 import type { Task, TaskInput } from '@/lib/tasks';
+import type { PlanChange } from '@shared/changes';
+import { coachAllowance, PLUS_DAILY, type Allowance } from '@shared/limits';
+import type { Habit, Skill } from '@shared/playbooks';
+import type { Block, HHMM } from '@shared/slots';
 
 export type MoneyKind = 'biz' | 'job' | 'nw';
 export type MoneyEntry = { id: string; day: string; kind: MoneyKind; amount: number; note: string };
 export type NewMoneyEntry = Omit<MoneyEntry, 'id'>;
 
 const keys = {
-  checks: ['checks'] as const,
   habits: (since: string) => ['habits', since] as const,
   money: ['money'] as const,
   settings: ['settings'] as const,
@@ -22,47 +25,6 @@ const keys = {
 function unwrap<T>(res: { data: T | null; error: { message: string } | null }): T {
   if (res.error) throw new Error(res.error.message);
   return res.data as T;
-}
-
-/* ---------- งานที่ติ๊ก (สัปดาห์ + เป้าย่อย) ---------- */
-
-export function useChecks() {
-  return useQuery({
-    queryKey: keys.checks,
-    queryFn: async () => {
-      const rows = unwrap(await supabase.from('checks').select('item_id, done')) as
-        { item_id: string; done: boolean }[];
-      const map: Record<string, boolean> = {};
-      for (const r of rows) if (r.done) map[r.item_id] = true;
-      return map;
-    },
-  });
-}
-
-export function useToggleCheck() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: async ({ id, done }: { id: string; done: boolean }) => {
-      unwrap(
-        await supabase
-          .from('checks')
-          .upsert({ item_id: id, done, updated_at: new Date().toISOString() }, { onConflict: 'user_id,item_id' }),
-      );
-    },
-    onMutate: async ({ id, done }) => {
-      await qc.cancelQueries({ queryKey: keys.checks });
-      const prev = qc.getQueryData<Record<string, boolean>>(keys.checks);
-      qc.setQueryData<Record<string, boolean>>(keys.checks, (old) => {
-        const next = { ...old };
-        if (done) next[id] = true;
-        else delete next[id];
-        return next;
-      });
-      return { prev };
-    },
-    onError: (_e, _v, ctx) => qc.setQueryData(keys.checks, ctx?.prev),
-    onSettled: () => qc.invalidateQueries({ queryKey: keys.checks }),
-  });
 }
 
 /* ---------- กิจวัตรรายวัน ---------- */
@@ -156,6 +118,8 @@ export function useDeleteMoney() {
 
 /* ---------- ตั้งค่า ---------- */
 
+export type Role = 'student' | 'employee' | 'freelancer' | 'owner' | 'other';
+
 export type Settings = {
   deadline: string;
   tasksSeeded: boolean;
@@ -167,25 +131,106 @@ export type Settings = {
   targetAge: number;
   whyReasons: string[];
   whyNote: string;
+  displayName: string;
+  role: Role | null;
+  ageRange: string | null;
+  wake: HHMM;
+  bed: HHMM;
+  workBlocks: Block[];
+  skills: Skill[];
+  badHabits: Habit[];
+  monthlyIncome: number | null;
+  moneyGoal: number;
+  goalDate: string | null;
+  playbookId: string | null;
+  planGeneratedAt: string | null;
+  consentVersion: string | null;
+  consentedAt: string | null;
+  /** 0 = Sunday */
+  reviewDay: number;
 };
+
+const ROLES: Role[] = ['student', 'employee', 'freelancer', 'owner', 'other'];
+const SKILLS: Skill[] = ['ai', 'coding', 'content', 'writing', 'design', 'sales', 'other'];
+const HABITS: Habit[] = ['dopamine', 'distraction', 'excuses', 'procrastination', 'lazy', 'confidence'];
+const HHMM_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+function str(v: unknown, fallback: string): string {
+  return typeof v === 'string' && v ? v : fallback;
+}
+function hhmm(v: unknown, fallback: HHMM): HHMM {
+  return typeof v === 'string' && HHMM_RE.test(v) ? v : fallback;
+}
+/** Postgres numeric arrives as a string through PostgREST */
+function num(v: unknown): number | null {
+  if (v === null || v === undefined || v === '') return null;
+  const n = Number(v);
+  return Number.isFinite(n) ? n : null;
+}
+function pick<T extends string>(v: unknown, allowed: readonly T[]): T[] {
+  return Array.isArray(v) ? v.filter((x): x is T => typeof x === 'string' && (allowed as readonly string[]).includes(x)) : [];
+}
+function cleanBlocks(v: unknown): Block[] {
+  if (!Array.isArray(v)) return [];
+  const out: Block[] = [];
+  for (const b of v) {
+    if (!b || typeof b !== 'object') continue;
+    const { days, start, end, kind } = b as Record<string, unknown>;
+    if (
+      !Array.isArray(days) ||
+      !days.every((d) => Number.isInteger(d) && (d as number) >= 0 && (d as number) <= 6) ||
+      typeof start !== 'string' ||
+      !HHMM_RE.test(start) ||
+      typeof end !== 'string' ||
+      !HHMM_RE.test(end) ||
+      (kind !== 'work' && kind !== 'study')
+    ) {
+      continue;
+    }
+    out.push({ days: days as number[], start, end, kind });
+  }
+  return out;
+}
+
+/** Pure: turns a (possibly partial / untrusted) settings row into Settings */
+export function rowToSettings(row: Record<string, unknown> | null): Settings {
+  const review = num(row?.review_day);
+  return {
+    deadline: (row?.goal_date as string) ?? (row?.deadline as string) ?? toDay(addDays(new Date(), 730)),
+    tasksSeeded: Boolean(row?.tasks_seeded),
+    onboarded: Boolean(row?.onboarded),
+    hasOnboardingColumns: row ? 'onboarded' in row : true,
+    birthday: (row?.birthday as string | null) ?? null,
+    targetAge: Number(row?.target_age ?? 30),
+    whyReasons: (row?.why_reasons as string[]) ?? [],
+    whyNote: (row?.why_note as string) ?? '',
+    displayName: str(row?.display_name, ''),
+    role: ROLES.find((r) => r === row?.role) ?? null,
+    ageRange: typeof row?.age_range === 'string' ? row.age_range : null,
+    wake: hhmm(row?.wake_time, '07:00'),
+    bed: hhmm(row?.bed_time, '23:00'),
+    workBlocks: cleanBlocks(row?.work_blocks),
+    skills: pick(row?.skills, SKILLS),
+    badHabits: pick(row?.bad_habits, HABITS),
+    monthlyIncome: num(row?.monthly_income),
+    moneyGoal: num(row?.money_goal) ?? 1000000,
+    goalDate: typeof row?.goal_date === 'string' ? row.goal_date : null,
+    playbookId: typeof row?.playbook_id === 'string' ? row.playbook_id : null,
+    planGeneratedAt: typeof row?.plan_generated_at === 'string' ? row.plan_generated_at : null,
+    consentVersion: typeof row?.consent_version === 'string' ? row.consent_version : null,
+    consentedAt: typeof row?.consented_at === 'string' ? row.consented_at : null,
+    reviewDay: review !== null && Number.isInteger(review) && review >= 0 && review <= 6 ? review : 0,
+  };
+}
 
 export function useSettings(enabled = true) {
   return useQuery({
     queryKey: keys.settings,
     enabled,
     queryFn: async (): Promise<Settings> => {
-      // select * so the app still works before migration 0003 is run
+      // select * so the app still works before migrations are run
       const row = unwrap(await supabase.from('settings').select('*').maybeSingle()) as Record<string, unknown> | null;
-      return {
-        deadline: (row?.deadline as string) ?? DEFAULT_DEADLINE,
-        tasksSeeded: Boolean(row?.tasks_seeded),
-        onboarded: Boolean(row?.onboarded),
-        hasOnboardingColumns: row ? 'onboarded' in row : true,
-        birthday: (row?.birthday as string | null) ?? null,
-        targetAge: Number(row?.target_age ?? 24),
-        whyReasons: (row?.why_reasons as string[]) ?? [],
-        whyNote: (row?.why_note as string) ?? '',
-      };
+      return rowToSettings(row);
     },
   });
 }
@@ -198,8 +243,19 @@ export type OnboardingAnswers = {
   whyNote: string;
   /** add a savings entry only when it differs from the latest one */
   savings: number | null;
-  packs: Pack[];
   lang: Lang;
+  displayName: string;
+  role: Role | null;
+  ageRange: string | null;
+  wake: HHMM;
+  bed: HHMM;
+  workBlocks: Block[];
+  skills: Skill[];
+  badHabits: Habit[];
+  monthlyIncome: number | null;
+  moneyGoal: number;
+  goalDate: string | null;
+  consentVersion: string;
 };
 
 /** Save everything from the setup flow, then mark onboarding done */
@@ -207,18 +263,6 @@ export function useFinishOnboarding() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (a: OnboardingAnswers) => {
-      if (a.packs.length) {
-        const rows: TaskInput[] = DEFAULT_TASKS.filter((d) => a.packs.includes(d.pack)).map((d) => ({
-          title: d.title[a.lang],
-          note: d.note[a.lang],
-          start_time: d.start,
-          end_time: d.end,
-          category: d.category,
-          days: d.days,
-          day: null,
-        }));
-        unwrap(await supabase.from('tasks').insert(rows));
-      }
       if (a.savings !== null) {
         unwrap(
           await supabase
@@ -235,13 +279,26 @@ export function useFinishOnboarding() {
           why_note: a.whyNote,
           tasks_seeded: true,
           onboarded: true,
+          display_name: a.displayName,
+          role: a.role,
+          age_range: a.ageRange,
+          wake_time: a.wake,
+          bed_time: a.bed,
+          work_blocks: a.workBlocks,
+          skills: a.skills,
+          bad_habits: a.badHabits,
+          monthly_income: a.monthlyIncome,
+          money_goal: a.moneyGoal,
+          goal_date: a.goalDate,
+          consent_version: a.consentVersion,
+          consented_at: new Date().toISOString(),
           committed_at: new Date().toISOString(),
           updated_at: new Date().toISOString(),
         },
         { onConflict: 'user_id' },
       );
       if (res.error && /column|schema cache/i.test(res.error.message)) {
-        throw new Error('Run supabase/migrations/0003_onboarding.sql in the Supabase SQL Editor, then try again.');
+        throw new Error('Run supabase/migrations/0005_public.sql in the Supabase SQL Editor, then try again.');
       }
       unwrap(res);
     },
@@ -259,15 +316,37 @@ export function useFinishOnboarding() {
   });
 }
 
-export function useSaveDeadline() {
+/** Fields Settings can edit after setup */
+export type SettingsPatch = Partial<
+  Pick<Settings, 'displayName' | 'role' | 'wake' | 'bed' | 'workBlocks' | 'skills' | 'badHabits' | 'goalDate' | 'reviewDay'>
+>;
+
+/** Pure: only the given fields, as settings columns (+ updated_at) */
+export function settingsPatchToRow(p: SettingsPatch): Record<string, unknown> {
+  const row: Record<string, unknown> = {};
+  if (p.displayName !== undefined) row.display_name = p.displayName.trim();
+  if (p.role !== undefined) row.role = p.role;
+  if (p.wake !== undefined) row.wake_time = p.wake;
+  if (p.bed !== undefined) row.bed_time = p.bed;
+  if (p.workBlocks !== undefined) row.work_blocks = p.workBlocks;
+  if (p.skills !== undefined) row.skills = p.skills;
+  if (p.badHabits !== undefined) row.bad_habits = p.badHabits;
+  if (p.goalDate !== undefined) {
+    // deadline is the pre-0005 column; keep both in step
+    row.goal_date = p.goalDate;
+    if (p.goalDate) row.deadline = p.goalDate;
+  }
+  if (p.reviewDay !== undefined) row.review_day = p.reviewDay;
+  row.updated_at = new Date().toISOString();
+  return row;
+}
+
+/** Save part of the settings row (profile edit, goal date, review day) */
+export function useUpdateSettings() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (deadline: string) => {
-      unwrap(
-        await supabase
-          .from('settings')
-          .upsert({ deadline, updated_at: new Date().toISOString() }, { onConflict: 'user_id' }),
-      );
+    mutationFn: async (p: SettingsPatch) => {
+      unwrap(await supabase.from('settings').upsert(settingsPatchToRow(p), { onConflict: 'user_id' }));
     },
     onSettled: () => qc.invalidateQueries({ queryKey: keys.settings }),
   });
@@ -275,7 +354,7 @@ export function useSaveDeadline() {
 
 /* ---------- to-do list ---------- */
 
-const TASK_COLS = 'id, title, note, start_time, end_time, category, days, day, created_at';
+const TASK_COLS = 'id, title, note, start_time, end_time, category, days, day, created_at, period_id, period_goal_id, source, remind';
 
 export function useTasks() {
   return useQuery({
@@ -298,7 +377,18 @@ export function useSaveTask() {
       qc.setQueryData<Task[]>(keys.tasks, (old = []) =>
         id
           ? old.map((t) => (t.id === id ? { ...t, ...input } : t))
-          : [...old, { ...input, id: `tmp-${Date.now()}`, created_at: new Date().toISOString() }],
+          : [
+              ...old,
+              {
+                period_id: null,
+                period_goal_id: null,
+                source: 'user',
+                remind: false,
+                ...input,
+                id: `tmp-${Date.now()}`,
+                created_at: new Date().toISOString(),
+              },
+            ],
       );
       return { prev };
     },
@@ -331,9 +421,6 @@ export function useDeleteTask() {
 
 /* ---------- AI weekly coach ---------- */
 
-/** Reviews per user per 7 days. The Edge Function enforces it (COACH_WEEKLY_LIMIT); keep the same number here. */
-export const COACH_WEEKLY_LIMIT = 3;
-
 export type CoachSuggestion = {
   title: string;
   note: string;
@@ -347,7 +434,16 @@ export type CoachReview = {
   id: string;
   lang: Lang;
   created_at: string;
-  review: { headline: string; summary: string; wins: string[]; focus: string; suggestions: CoachSuggestion[] };
+  review: {
+    headline: string;
+    summary: string;
+    wins: string[];
+    focus: string;
+    /** old reviews: 3 tasks to add */
+    suggestions?: CoachSuggestion[];
+    /** newer reviews: plan changes to apply (cleaned by the server with cleanChanges) */
+    changes?: PlanChange[];
+  };
   stats: {
     savings?: {
       now_baht: number;
@@ -361,7 +457,10 @@ export type CoachReview = {
 
 const coachKey = ['coach'] as const;
 
-/** The latest reviews (newest first), used to show the last one and count this week's */
+/**
+ * The latest reviews (newest first), used to show the last one and count the allowance.
+ * PLUS_DAILY (10) newest reviews are enough to count both Free (4 / month) and Plus (10 / day).
+ */
 export function useCoachReviews() {
   return useQuery({
     queryKey: coachKey,
@@ -370,7 +469,7 @@ export function useCoachReviews() {
         .from('coach_reviews')
         .select('id, lang, created_at, review, stats')
         .order('created_at', { ascending: false })
-        .limit(COACH_WEEKLY_LIMIT);
+        .limit(PLUS_DAILY);
       if (res.error && /coach_reviews|schema cache|does not exist/i.test(res.error.message)) {
         throw new Error('Run supabase/migrations/0004_coach.sql in the Supabase SQL Editor first.');
       }
@@ -379,15 +478,31 @@ export function useCoachReviews() {
   });
 }
 
-export class CoachError extends Error {
-  constructor(
-    public code: string,
-    message: string,
-    public nextAt?: string,
-  ) {
-    super(message);
+/**
+ * Coach reviews left, computed like the server does (coachAllowance in @shared/limits).
+ * Only a hint for the UI: the weekly-coach function has the final say.
+ */
+export function useCoachAllowance(): {
+  allowance: Allowance | null;
+  plus: boolean;
+  isLoading: boolean;
+  error: Error | null;
+} {
+  const reviews = useCoachReviews();
+  const { plus, loading } = usePlus();
+  if (reviews.isLoading || loading || !reviews.data) {
+    return { allowance: null, plus: false, isLoading: reviews.isLoading || loading, error: reviews.error };
   }
+  const now = new Date();
+  return {
+    allowance: coachAllowance({ plus, createdAt: reviews.data.map((r) => r.created_at), now }),
+    plus,
+    isLoading: false,
+    error: null,
+  };
 }
+
+export { CoachError, type CoachLimitReason } from '@/lib/function-errors';
 
 /** Ask the coach for a new weekly review (calls the weekly-coach Edge Function) */
 export function useRequestCoachReview() {
@@ -395,17 +510,18 @@ export function useRequestCoachReview() {
   return useMutation({
     mutationFn: async (lang: Lang) => {
       const { data, error } = await supabase.functions.invoke('weekly-coach', { body: { lang, today: toDay() } });
-      if (error) {
-        // the function answers errors as JSON: { error, message?, next_at? }
-        let body: { error?: string; message?: string; next_at?: string } = {};
-        const ctx = (error as { context?: unknown }).context;
-        if (ctx instanceof Response) body = await ctx.json().catch(() => ({}));
-        throw new CoachError(body.error ?? 'network', body.message ?? error.message, body.next_at);
-      }
-      return data as CoachReview & { remaining: number };
+      if (error) throw coachErrorFrom(await errorBody(error), error.message);
+      return data as CoachReview & { remaining: number | null };
     },
     onSuccess: (review) => {
-      qc.setQueryData<CoachReview[]>(coachKey, (old = []) => [review, ...old].slice(0, COACH_WEEKLY_LIMIT));
+      qc.setQueryData<CoachReview[]>(coachKey, (old = []) => [review, ...old].slice(0, PLUS_DAILY));
+    },
+    onError: (e) => {
+      // the server's count or the entitlement may differ from ours: refresh both
+      if (e instanceof CoachError && e.code === 'limit_reached') {
+        qc.invalidateQueries({ queryKey: coachKey });
+        qc.invalidateQueries({ queryKey: entitlementKey });
+      }
     },
   });
 }

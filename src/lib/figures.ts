@@ -1,4 +1,3 @@
-import { STARTING_SAVINGS } from '@/data/roadmap';
 import { toDay } from '@/lib/date';
 import type { MoneyEntry } from '@/lib/queries';
 
@@ -7,7 +6,7 @@ export type Figures = {
   bizTotal: number;
   /** ยอดเงินเก็บล่าสุด (จากบันทึก nw ล่าสุด) */
   netWorth: number;
-  /** true ถ้ายังไม่เคยบันทึกยอดเงินเก็บ (ใช้ยอดเริ่มต้น) */
+  /** true ถ้ายังไม่เคยบันทึกยอดเงินเก็บ (ใช้ 0) */
   netWorthIsDefault: boolean;
   /** รายได้รวม (ธุรกิจ + เงินเดือน) ของเดือนนี้ */
   thisMonth: number;
@@ -32,7 +31,7 @@ export function computeFigures(entries: MoneyEntry[] = []): Figures {
 
   return {
     bizTotal,
-    netWorth: latestNw?.amount ?? STARTING_SAVINGS,
+    netWorth: latestNw?.amount ?? 0,
     netWorthIsDefault: !latestNw,
     thisMonth: months[toDay().slice(0, 7)] ?? 0,
     bestMonth: Math.max(0, ...Object.values(months)),

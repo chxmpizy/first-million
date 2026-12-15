@@ -21,11 +21,7 @@ export function RemindersStep({
   /** e.g. "notifications are off" after asking */
   notice?: string | null;
 }) {
-  const c = useTheme();
   const { t } = useI18n();
-  const [open, setOpen] = useState<ReminderSlot | null>(null);
-  const set = (s: ReminderSlot, patch: Partial<Reminders[ReminderSlot]>) => onChange({ ...value, [s]: { ...value[s], ...patch } });
-
   return (
     <>
       <NotificationPreview />
@@ -35,47 +31,8 @@ export function RemindersStep({
       <AppText muted style={{ textAlign: 'center', marginTop: Spacing.sm, paddingHorizontal: Spacing.lg }}>
         {t('remind_sub')}
       </AppText>
-
-      <View style={{ gap: Spacing.sm + 2, marginTop: Spacing.xl }}>
-        {SLOTS.map((s) => {
-          const r = value[s];
-          const fg = r.on ? c.text : c.textSecondary;
-          return (
-            <Animated.View key={s} layout={LinearTransition.duration(220)} style={[styles.card, { backgroundColor: c.surface }]}>
-              <View style={styles.row}>
-                <Pressable
-                  onPress={() => setOpen(open === s ? null : s)}
-                  accessibilityRole="button"
-                  accessibilityLabel={`${t(`remind_${s}` as TKey)} ${hhmm(r.h, r.m)}`}
-                  style={{ flex: 1 }}>
-                  <AppText variant="label" color={fg}>
-                    {t(`remind_${s}` as TKey)}
-                  </AppText>
-                  <View style={styles.time}>
-                    <AppText variant="number" color={fg} style={{ fontSize: 30, lineHeight: 38 }}>
-                      {hhmm(r.h, r.m)}
-                    </AppText>
-                    <View style={{ transform: [{ rotate: open === s ? '90deg' : '0deg' }] }}>
-                      <Icon name="chevronRight" size={16} color={fg} />
-                    </View>
-                  </View>
-                </Pressable>
-                <Switch
-                  value={r.on}
-                  onValueChange={(on) => set(s, { on })}
-                  trackColor={{ true: c.primary, false: c.surfaceMuted }}
-                  thumbColor={Platform.OS === 'android' ? c.surface : undefined}
-                  accessibilityLabel={t(`remind_${s}` as TKey)}
-                />
-              </View>
-              {open === s ? (
-                <Animated.View entering={FadeIn.duration(200)}>
-                  <TimeWheel h={r.h} m={r.m} onChange={(h, m) => set(s, { h, m, on: true })} />
-                </Animated.View>
-              ) : null}
-            </Animated.View>
-          );
-        })}
+      <View style={{ marginTop: Spacing.xl }}>
+        <ReminderList value={value} onChange={onChange} />
       </View>
       {notice ? (
         <AppText variant="caption" style={{ textAlign: 'center', marginTop: Spacing.lg }}>
@@ -83,6 +40,70 @@ export function RemindersStep({
         </AppText>
       ) : null}
     </>
+  );
+}
+
+/** The three reminder cards (switch + tap the time for a wheel); also used in Settings */
+export function ReminderList({
+  value,
+  onChange,
+  cardColor,
+}: {
+  value: Reminders;
+  onChange: (r: Reminders) => void;
+  /** card background; defaults to the surface colour (Settings passes the page colour) */
+  cardColor?: string;
+}) {
+  const c = useTheme();
+  const { t } = useI18n();
+  const [open, setOpen] = useState<ReminderSlot | null>(null);
+  const set = (s: ReminderSlot, patch: Partial<Reminders[ReminderSlot]>) => onChange({ ...value, [s]: { ...value[s], ...patch } });
+
+  return (
+    <View style={{ gap: Spacing.sm + 2 }}>
+      {SLOTS.map((s) => {
+        const r = value[s];
+        const fg = r.on ? c.text : c.textSecondary;
+        return (
+          <Animated.View
+            key={s}
+            layout={LinearTransition.duration(220)}
+            style={[styles.card, { backgroundColor: cardColor ?? c.surface }]}>
+            <View style={styles.row}>
+              <Pressable
+                onPress={() => setOpen(open === s ? null : s)}
+                accessibilityRole="button"
+                accessibilityLabel={`${t(`remind_${s}` as TKey)} ${hhmm(r.h, r.m)}`}
+                style={{ flex: 1 }}>
+                <AppText variant="label" color={fg}>
+                  {t(`remind_${s}` as TKey)}
+                </AppText>
+                <View style={styles.time}>
+                  <AppText variant="number" color={fg} style={{ fontSize: 30, lineHeight: 38 }}>
+                    {hhmm(r.h, r.m)}
+                  </AppText>
+                  <View style={{ transform: [{ rotate: open === s ? '90deg' : '0deg' }] }}>
+                    <Icon name="chevronRight" size={16} color={fg} />
+                  </View>
+                </View>
+              </Pressable>
+              <Switch
+                value={r.on}
+                onValueChange={(on) => set(s, { on })}
+                trackColor={{ true: c.primary, false: c.surfaceMuted }}
+                thumbColor={Platform.OS === 'android' ? c.surface : undefined}
+                accessibilityLabel={t(`remind_${s}` as TKey)}
+              />
+            </View>
+            {open === s ? (
+              <Animated.View entering={FadeIn.duration(200)}>
+                <TimeWheel h={r.h} m={r.m} onChange={(h, m) => set(s, { h, m, on: true })} />
+              </Animated.View>
+            ) : null}
+          </Animated.View>
+        );
+      })}
+    </View>
   );
 }
 
