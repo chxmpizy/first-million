@@ -159,3 +159,26 @@ export function applyTaskReminders(a: {
   taskRemindersRun = taskRemindersRun.then(run, run);
   return taskRemindersRun as Promise<void>;
 }
+
+/**
+ * Sign-out / account deletion: cancel every scheduled notification (daily reminders and task
+ * reminders, which carry task titles) and forget the reminder times. Queued behind any running
+ * applyTaskReminders so a late run can't schedule again afterwards. Never throws.
+ */
+export function clearAllReminders(): Promise<void> {
+  const run = async () => {
+    try {
+      localStorage.removeItem(KEY);
+    } catch {
+      /* nothing stored */
+    }
+    if (Platform.OS === 'web') return;
+    try {
+      await Notifications.cancelAllScheduledNotificationsAsync();
+    } catch {
+      /* best effort */
+    }
+  };
+  taskRemindersRun = taskRemindersRun.then(run, run);
+  return taskRemindersRun as Promise<void>;
+}

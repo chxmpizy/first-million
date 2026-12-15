@@ -4,6 +4,7 @@ import { subscriptionUrl } from '@/lib/account';
 import { settingsPatchToRow } from '@/lib/queries';
 
 jest.mock('@/lib/supabase', () => ({ supabase: {} }));
+jest.mock('@/lib/local-data', () => ({ clearLocalUserData: async () => {} }));
 
 describe('subscriptionUrl', () => {
   it("opens the store's own subscription page", () => {

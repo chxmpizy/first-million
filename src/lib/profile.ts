@@ -29,3 +29,12 @@ export function saveProfile(p: Profile) {
     /* not remembered, that's fine */
   }
 }
+
+/** Forget the prefill (sign-out / account deletion: the next account starts blank) */
+export function clearProfile() {
+  try {
+    localStorage.removeItem(KEY);
+  } catch {
+    /* nothing stored */
+  }
+}

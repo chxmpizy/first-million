@@ -205,7 +205,7 @@ npx supabase secrets set REVENUECAT_SECRET_KEY=sk_xxxxxxxx   # RevenueCat → Pr
 ```
 
 - Without `REVENUECAT_SECRET_KEY` the function still deletes the account and logs "REVENUECAT_SECRET_KEY not set, skipping RevenueCat delete".
-- If RevenueCat answers with an error other than 404 the account is still deleted (the user's right to delete comes first); the log line `RevenueCat delete failed, status …` names the user id. Delete that customer by hand in the RevenueCat dashboard.
+- If RevenueCat answers with an error other than 404 the account is still deleted (the user's right to delete comes first); the log line `RevenueCat delete failed, user …` names the user id. Delete that customer by hand in the RevenueCat dashboard.
 - The function only deletes the user named by the caller's JWT. Check: `curl -X POST https://<project-ref>.supabase.co/functions/v1/delete-account` with no token returns `401`.
 - Run `deno check supabase/functions/delete-account/index.ts` before deploying (Deno was not available when this was written).
 
@@ -221,5 +221,5 @@ npx supabase secrets set REVENUECAT_SECRET_KEY=sk_xxxxxxxx   # RevenueCat → Pr
 - Re-tune my plan: as Free it opens the Plus screen; as Plus it asks to confirm, then rebuilds the plan from today.
 - Manage subscription opens the App Store / Google Play subscription page.
 - Privacy / Terms rows appear only after Task 16 fills `PRIVACY_URL` / `TERMS_URL`.
-- **Delete account:** Settings → Delete account → read the warning → Delete my account → confirm. The app returns to login. In the SQL Editor, `select count(*) from auth.users where id = '<user id>'` is 0 and every table (`settings`, `tasks`, `checks`, `habit_logs`, `money_entries`, `coach_reviews`, `periods`, `period_goals`, `entitlements`) has no rows for that id. With RevenueCat set up, the customer is gone from the RevenueCat dashboard. Signing in again on the same phone as another user never shows the old user's Plus.
+- **Delete account:** Settings → Delete account → read the warning → Delete my account → confirm. The app returns to login. In the SQL Editor, `select count(*) from auth.users where id = '<user id>'` is 0 and every table (`settings`, `tasks`, `checks`, `habit_logs`, `money_entries`, `coach_reviews`, `periods`, `period_goals`, `entitlements`) has no rows for that id. With RevenueCat set up, the customer is gone from the RevenueCat dashboard. Signing in again on the same phone as another user never shows the old user's Plus. After sign-out or deletion no task reminders fire (they carry task titles), the daily reminders are off until set again, and the next account's setup starts blank (no age / income prefill); the language choice stays.
 - Thai: switch language and check the login modes, Settings, profile editor and delete confirmation.

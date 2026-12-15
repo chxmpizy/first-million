@@ -16,6 +16,7 @@ import { Colors } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { AuthProvider, useAuth } from '@/lib/auth';
 import { I18nProvider } from '@/lib/i18n';
+import { clearLocalUserData } from '@/lib/local-data';
 import { configurePurchases, logOutPurchases } from '@/lib/purchases';
 import { useSettings } from '@/lib/queries';
 
@@ -65,13 +66,16 @@ function RootNavigator({ client }: { client: QueryClient }) {
     if (userId) configurePurchases(userId);
   }, [userId]);
 
-  // ล้าง cache เมื่อออกจากระบบ (also when the session ends on its own, e.g. a revoked refresh token)
+  // ล้าง cache เมื่อออกจากระบบ. Every way a session ends (sign-out, account deletion, a revoked
+  // refresh token) also forgets per-user phone data: notifications, setup prefill, RevenueCat user.
+  // Wait for authReady: the session is null for a moment at launch before it is read from storage.
   useEffect(() => {
-    if (!session) {
-      client.clear();
+    if (!session) client.clear();
+    if (authReady && !session) {
       logOutPurchases();
+      clearLocalUserData();
     }
-  }, [session, client]);
+  }, [session, authReady, client]);
 
   if (!ready) return null;
 
