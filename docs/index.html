@@ -301,7 +301,7 @@
   details[open] summary::after { transform: rotate(45deg); }
   details .ans { padding: 0 0 18px; color: var(--muted); display: grid; gap: 10px; }
   #waitlist-soon { padding: 10px 14px; border-radius: 12px; background: color-mix(in srgb, var(--accent) 35%, transparent); color: var(--text); font-weight: 600; }
-  #waitlist-soon:focus { outline: 2px solid var(--accent); outline-offset: 2px; }
+  #waitlist-soon:focus { outline: 3px solid var(--text); outline-offset: 3px; }
   #waitlist-soon.flash { animation: flash 1.6s ease; }
   @keyframes flash { 0%, 40% { box-shadow: 0 0 0 3px var(--accent); } 100% { box-shadow: 0 0 0 0 transparent; } }
 
@@ -365,7 +365,7 @@
   <div class="wrap">
     <a class="brand" href="#top"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>First Million</a>
     <span class="spacer"></span>
-    <button type="button" id="lang" aria-pressed="false" aria-label="English"><span class="l-th" aria-hidden="true">TH</span><span class="l-en" aria-hidden="true">EN</span></button>
+    <button type="button" id="lang" aria-pressed="false" aria-label="เปลี่ยนเป็นภาษาอังกฤษ"><span class="l-th" aria-hidden="true">TH</span><span class="l-en" aria-hidden="true">EN</span></button>
     <a class="btn btn-sm nav-cta when-waitlist js-waitlist" href="#waitlist-soon" data-th="ลงชื่อรอ" data-en="Join waitlist">ลงชื่อรอ</a>
     <a class="btn btn-sm nav-cta when-stores" href="#get" data-th="ดาวน์โหลด" data-en="Download">ดาวน์โหลด</a>
   </div>
@@ -647,6 +647,7 @@
       en: 'First Million: Your first ฿1M, 30 min at a time'
     };
     var langBtn = document.getElementById('lang');
+    var LANG_LABELS = { th: 'เปลี่ยนเป็นภาษาอังกฤษ', en: 'Switch to Thai' };
 
     function setLang(lang) {
       root.lang = lang;
@@ -656,6 +657,7 @@
       });
       document.title = TITLES[lang];
       langBtn.setAttribute('aria-pressed', lang === 'en' ? 'true' : 'false');
+      langBtn.setAttribute('aria-label', LANG_LABELS[lang]);
       try { localStorage.setItem('fm-lang', lang); } catch (e) {}
     }
 

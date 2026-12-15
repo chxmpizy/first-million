@@ -347,3 +347,13 @@ Android submit needs a Google service account key configured first (EAS prompts)
 ### 6. Store listing
 
 Paste from `docs/launch/store-listing.md`. Fill App Privacy / Data safety from `docs/legal/store-privacy.md`. Add the subscriptions to the version for review.
+
+## Landing page
+
+The page is `docs/index.html` (Thai first, with an EN switch). GitHub Pages serves it from `docs/` (Settings → Pages → Deploy from a branch → `main`, folder `/docs`). The privacy and terms pages live next to it in `docs/legal/`.
+
+1. **Footer**: replace `© [YEAR] [YOUR NAME OR BUSINESS]` at the bottom of `docs/index.html`.
+2. **Waitlist form**: create a Tally or Google Forms form (collect the email only). Copy its public link.
+3. **Set `WAITLIST_URL`**: in the inline script near the bottom of `docs/index.html`, replace `'#waitlist-form-url'` with the form link. Until then, "Join the waitlist" opens the FAQ line "The waitlist opens soon" instead of a dead link.
+4. **At launch**: set `APP_STORE_URL` and `PLAY_URL` in the same place (one at a time is fine). As soon as one is set, the page swaps the waitlist buttons for the store buttons, and the pill says "Available now". Leave a store URL empty until that listing is live.
+5. **Check after each change**: open the page on a phone in light and dark mode, tap the language switch (TH and EN), and tap the main button. Run `npx jest landing-page` before pushing.

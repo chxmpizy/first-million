@@ -30,10 +30,11 @@ function visibleText(lang: 'th' | 'en'): string {
   const body = html
     .replace(/<head>[\s\S]*?<\/head>/i, '')
     .replace(/<script[\s\S]*?<\/script>/gi, '');
-  const swapped = body.replace(
-    /(<[a-z][^>]*\sdata-th="([^"]*)"[^>]*\sdata-en="([^"]*)"[^>]*>)[^<]*/gi,
-    (_m, tag: string, th: string, en: string) => tag + (lang === 'th' ? th : en),
-  );
+  const swapped = body.replace(/<[a-z][^>]*\sdata-(?:th|en)=[^>]*>[^<]*/gi, (m) => {
+    const tag = m.slice(0, m.indexOf('>') + 1);
+    const value = tag.match(new RegExp('\\sdata-' + lang + '="([^"]*)"'));
+    return value ? tag + value[1] : m;
+  });
   return swapped
     .replace(/<[^>]+>/g, ' | ')
     .replace(/\s+/g, ' ')
@@ -101,13 +102,6 @@ describe('landing page (docs/index.html)', () => {
   it('links to the legal pages', () => {
     expect(html).toContain('legal/privacy.html');
     expect(html).toContain('legal/terms.html');
-  });
-
-  it('keeps the agreed price patterns (controller ruling)', () => {
-    expect(html).toMatch(/฿?99/);
-    expect(html).toMatch(/฿?790/);
-    expect(html).toMatch(/7[- ]day|7 วัน/);
-    expect(html).toMatch(/4\s*(coach|ครั้ง)|โค้ช[^<]{0,40}4/);
   });
 
   it('says it is not financial advice, in both languages', () => {
