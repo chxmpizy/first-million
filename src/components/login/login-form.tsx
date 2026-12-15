@@ -253,7 +253,7 @@ export function LoginForm() {
           </ThemeOverride>
           <Field
             style={field}
-            placeholder={t("email")}
+            placeholder={t('email')}
             placeholderTextColor={d.textSecondary}
             autoCapitalize="none"
             autoComplete="email"

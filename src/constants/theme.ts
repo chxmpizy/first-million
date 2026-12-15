@@ -63,6 +63,17 @@ export const CategoryColors = {
   life: '#E7E0D2',
 } as const;
 
+/**
+ * Pastel tint per answer option in onboarding: one colour per choice, picked by position.
+ * Text on a tint uses `OnTint`, which reads well on every pastel in light and dark mode.
+ */
+export const ChoiceTints = ['#A8CBF3', '#F5C9AE', '#C8E6B5', '#D7CCF4', '#B9E4DD', '#F3DFA2', '#F2C4D6', '#E7E0D2'] as const;
+export const OnTint = '#14243A';
+export const tintAt = (i: number): string => ChoiceTints[((i % ChoiceTints.length) + ChoiceTints.length) % ChoiceTints.length];
+
+/** Width of the bottom action button in onboarding, as a share of the screen */
+export const ActionWidthRatio = 0.8;
+
 /** ระยะเผื่อด้านล่างไม่ให้เนื้อหาโดนแถบเมนูลอยบัง */
 export const BottomTabInset = 96;
 export const MaxContentWidth = 560;

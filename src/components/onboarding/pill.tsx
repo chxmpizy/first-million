@@ -2,11 +2,12 @@ import { ActivityIndicator, StyleSheet, View } from "react-native";
 import Animated, { FadeIn, LinearTransition } from "react-native-reanimated";
 
 import { AppText, PressableScale } from "@/components/ui";
-import { Spacing } from "@/constants/theme";
+import { OnTint, Spacing } from "@/constants/theme";
 import { useTheme } from "@/hooks/use-theme";
 
 /**
- * Full-width answer pill. White when off, solid black when picked.
+ * Full-width answer pill. Plain with a small colour dot when off; filled with its colour when picked.
+ * `tint` is this answer's own colour (tintAt(index)); without it a picked pill is solid black.
  * `detail` only shows on a picked pill (a short "why this helps" line).
  */
 export function PillOption({
@@ -15,6 +16,7 @@ export function PillOption({
   meta,
   selected,
   multi,
+  tint,
   onPress,
 }: {
   label: string;
@@ -22,10 +24,13 @@ export function PillOption({
   meta?: string;
   selected: boolean;
   multi?: boolean;
+  tint?: string;
   onPress: () => void;
 }) {
   const c = useTheme();
   const open = selected && !!(detail || meta);
+  const fill = selected ? (tint ?? c.primary) : c.surface;
+  const ink = selected ? (tint ? OnTint : c.onPrimary) : c.text;
   return (
     <Animated.View layout={LinearTransition.duration(220)}>
       <PressableScale
@@ -38,14 +43,13 @@ export function PillOption({
         style={[
           styles.pill,
           open && styles.open,
-          { backgroundColor: selected ? c.primary : c.surface },
+          { backgroundColor: fill },
         ]}
       >
-        <AppText
-          weight="medium"
-          color={selected ? c.onPrimary : c.text}
-          style={styles.center}
-        >
+        {tint && !selected ? (
+          <View style={[styles.dot, { backgroundColor: tint }]} />
+        ) : null}
+        <AppText weight="medium" color={ink} style={styles.center}>
           {label}
         </AppText>
         {open ? (
@@ -53,7 +57,7 @@ export function PillOption({
             {detail ? (
               <AppText
                 variant="caption"
-                color={c.onPrimary}
+                color={ink}
                 style={[styles.center, { marginTop: 4, opacity: 0.85 }]}
               >
                 {detail}
@@ -62,7 +66,7 @@ export function PillOption({
             {meta ? (
               <AppText
                 variant="label"
-                color={c.onPrimary}
+                color={ink}
                 style={[styles.center, { marginTop: 4, opacity: 0.6 }]}
               >
                 {meta}
@@ -75,7 +79,7 @@ export function PillOption({
   );
 }
 
-/** The big black pill at the bottom of every screen */
+/** The big black pill at the bottom of every screen. It fills its parent's width; the parent sets the size */
 export function PillButton({
   label,
   onPress,
@@ -146,7 +150,15 @@ const styles = StyleSheet.create({
     borderRadius: 29,
     alignItems: "center",
     justifyContent: "center",
-    width: "88px",
-    alignSelf: "center",
+    width: "100%",
+  },
+  dot: {
+    position: "absolute",
+    left: Spacing.xl,
+    top: "50%",
+    width: 10,
+    height: 10,
+    marginTop: -5,
+    borderRadius: 5,
   },
 });

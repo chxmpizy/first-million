@@ -23,13 +23,14 @@
  *     16. FeaturesStep      "Your first million starts here"
  *     17. PaywallStep       Plus plan with store prices, buy / restore (first run only)
  *   (YouStep, name + role, comes right after the language step)
- *   footnote + PillButton at the bottom
+ *   one fixed footer: the Continue button, 80% of the screen wide, at the same spot on every step
+ *   (the paywall's price, terms and links sit in the page above it, so the button never moves)
  *
  * Goal answers are saved to Supabase at the end. Age range and income are saved to Supabase with the other profile answers; focus stays on the device (lib/profile).
  */
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -73,7 +74,7 @@ import {
   type Plan,
 } from '@/components/onboarding';
 import { AppText } from '@/components/ui';
-import { MaxContentWidth, Spacing } from '@/constants/theme';
+import { ActionWidthRatio, MaxContentWidth, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { CONSENT_VERSION } from '@/lib/consent';
 import { daysBetween, isValidDay, parseDay, toDay } from '@/lib/date';
@@ -107,6 +108,8 @@ function Flow({ settings, latestSavings }: { settings: Settings; latestSavings: 
   const c = useTheme();
   const { t, lang } = useI18n();
   const insets = useSafeAreaInsets();
+  const { width: screenWidth } = useWindowDimensions();
+  const actionWidth = Math.min(screenWidth * ActionWidthRatio, MaxContentWidth);
   const { replay } = useLocalSearchParams<{ replay?: string }>();
   const finish = useFinishOnboarding();
 
@@ -349,26 +352,31 @@ function Flow({ settings, latestSavings }: { settings: Settings; latestSavings: 
 
           {step === 'features' ? <FeaturesStep /> : null}
 
-          {step === 'paywall' ? <PaywallStep plan={plan} onPlan={setPlan} offer={pw.offer} /> : null}
+          {step === 'paywall' ? (
+            <>
+              <PaywallStep plan={plan} onPlan={setPlan} offer={pw.offer} />
+              <View style={styles.paywallFoot}>
+                {pw.offer ? <PaywallPrice plan={plan} offer={pw.offer} /> : null}
+                {pw.offer ? <PaywallTerms plan={plan} offer={pw.offer} /> : null}
+                <PaywallLinks onRestore={pw.restore} restoring={pw.restoring} />
+              </View>
+            </>
+          ) : null}
         </Animated.View>
       </ScrollView>
 
-      <View style={[styles.footer, { paddingBottom: insets.bottom + Spacing.lg }]}>
-        <View style={styles.inner}>
-          {finish.error && last ? (
-            <AppText color={c.danger} style={styles.center}>
-              {finish.error.message}
-            </AppText>
-          ) : null}
-          {step === 'paywall' && pw.offer ? <PaywallPrice plan={plan} offer={pw.offer} /> : null}
+      <View style={[styles.footer, { backgroundColor: c.background, paddingBottom: insets.bottom + Spacing.lg }]}>
+        {/* fixed-height line so an error never pushes the button up */}
+        <AppText variant="caption" color={c.danger} numberOfLines={2} style={[styles.center, styles.status, { width: actionWidth }]}>
+          {finish.error && last ? finish.error.message : ''}
+        </AppText>
+        <View style={{ width: actionWidth }}>
           <PillButton
             label={label}
             onPress={next}
             disabled={!canContinue}
             loading={(last && finish.isPending) || savingReminders || (step === 'paywall' && (pw.buying || pw.loading))}
           />
-          {step === 'paywall' && pw.offer ? <PaywallTerms plan={plan} offer={pw.offer} /> : null}
-          {step === 'paywall' ? <PaywallLinks onRestore={pw.restore} restoring={pw.restoring} /> : null}
         </View>
       </View>
     </KeyboardAvoidingView>
@@ -378,6 +386,8 @@ function Flow({ settings, latestSavings }: { settings: Settings; latestSavings: 
 const styles = StyleSheet.create({
   scroll: { flexGrow: 1, paddingHorizontal: Spacing.xl, paddingBottom: Spacing.xl },
   inner: { width: '100%', maxWidth: MaxContentWidth, alignSelf: 'center' },
-  footer: { paddingHorizontal: Spacing.lg, paddingTop: Spacing.sm, gap: Spacing.sm },
+  footer: { alignItems: 'center', paddingTop: Spacing.xs, gap: Spacing.xs },
+  status: { minHeight: 32, textAlignVertical: 'center' },
+  paywallFoot: { marginTop: Spacing.xl },
   center: { textAlign: 'center' },
 });

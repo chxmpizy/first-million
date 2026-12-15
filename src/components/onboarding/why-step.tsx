@@ -1,7 +1,7 @@
 import { StyleSheet } from 'react-native';
 
 import { Field } from '@/components/ui';
-import { Spacing } from '@/constants/theme';
+import { Spacing, tintAt } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useI18n, type TKey } from '@/lib/i18n';
 
@@ -25,13 +25,14 @@ export function WhyStep({
   const { t } = useI18n();
   return (
     <StepBody title={t('ob_why_title')} body={t('ob_why_body')}>
-      {REASONS.map((r) => {
+      {REASONS.map((r, n) => {
         const on = reasons.includes(r);
         return (
           <PillOption
             key={r}
             selected={on}
             multi
+            tint={tintAt(n)}
             onPress={() => onReasons(on ? reasons.filter((x) => x !== r) : [...reasons, r])}
             label={t(`why_${r}` as TKey)}
           />
