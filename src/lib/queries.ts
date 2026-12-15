@@ -15,7 +15,6 @@ export type MoneyEntry = { id: string; day: string; kind: MoneyKind; amount: num
 export type NewMoneyEntry = Omit<MoneyEntry, 'id'>;
 
 const keys = {
-  checks: ['checks'] as const,
   habits: (since: string) => ['habits', since] as const,
   money: ['money'] as const,
   settings: ['settings'] as const,
@@ -25,47 +24,6 @@ const keys = {
 function unwrap<T>(res: { data: T | null; error: { message: string } | null }): T {
   if (res.error) throw new Error(res.error.message);
   return res.data as T;
-}
-
-/* ---------- งานที่ติ๊ก (สัปดาห์ + เป้าย่อย) ---------- */
-
-export function useChecks() {
-  return useQuery({
-    queryKey: keys.checks,
-    queryFn: async () => {
-      const rows = unwrap(await supabase.from('checks').select('item_id, done')) as
-        { item_id: string; done: boolean }[];
-      const map: Record<string, boolean> = {};
-      for (const r of rows) if (r.done) map[r.item_id] = true;
-      return map;
-    },
-  });
-}
-
-export function useToggleCheck() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: async ({ id, done }: { id: string; done: boolean }) => {
-      unwrap(
-        await supabase
-          .from('checks')
-          .upsert({ item_id: id, done, updated_at: new Date().toISOString() }, { onConflict: 'user_id,item_id' }),
-      );
-    },
-    onMutate: async ({ id, done }) => {
-      await qc.cancelQueries({ queryKey: keys.checks });
-      const prev = qc.getQueryData<Record<string, boolean>>(keys.checks);
-      qc.setQueryData<Record<string, boolean>>(keys.checks, (old) => {
-        const next = { ...old };
-        if (done) next[id] = true;
-        else delete next[id];
-        return next;
-      });
-      return { prev };
-    },
-    onError: (_e, _v, ctx) => qc.setQueryData(keys.checks, ctx?.prev),
-    onSettled: () => qc.invalidateQueries({ queryKey: keys.checks }),
-  });
 }
 
 /* ---------- กิจวัตรรายวัน ---------- */

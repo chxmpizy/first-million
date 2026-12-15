@@ -392,61 +392,6 @@ export function CheckCircle({ checked, size = 28 }: { checked: boolean; size?: n
   );
 }
 
-/* ---------- แถวเช็กลิสต์ ---------- */
-
-export function CheckRow({
-  checked,
-  onToggle,
-  title,
-  hint,
-  leading,
-  last,
-  tile,
-}: {
-  checked: boolean;
-  onToggle: () => void;
-  title: string;
-  hint?: string;
-  /** ป้ายเล็กด้านหน้า เช่น ช่วงเวลา */
-  leading?: string;
-  last?: boolean;
-  /** แสดงเป็นแผ่นมนแยกแต่ละแถว */
-  tile?: boolean;
-}) {
-  const c = useTheme();
-  return (
-    <PressableScale
-      accessibilityRole="checkbox"
-      accessibilityState={{ checked }}
-      haptic
-      scaleTo={0.98}
-      onPress={onToggle}
-      style={[
-        styles.row,
-        tile
-          ? { backgroundColor: c.surface, borderRadius: Radius.md, padding: Spacing.md, marginBottom: Spacing.sm }
-          : { borderBottomColor: c.border, borderBottomWidth: last ? 0 : StyleSheet.hairlineWidth },
-      ]}>
-      <View style={{ flex: 1, gap: 4 }}>
-        {leading ? (
-          <View style={[styles.leading, { backgroundColor: checked ? c.accentSoft : c.background }]}>
-            <AppText variant="label" color={checked ? c.onAccent : c.textSecondary}>
-              {leading}
-            </AppText>
-          </View>
-        ) : null}
-        <AppText
-          weight="medium"
-          style={checked ? { color: c.textSecondary, textDecorationLine: 'line-through' } : undefined}>
-          {title}
-        </AppText>
-        {hint ? <AppText variant="caption">{hint}</AppText> : null}
-      </View>
-      <CheckCircle checked={checked} />
-    </PressableScale>
-  );
-}
-
 /* ---------- ตัวเลขสรุป ---------- */
 
 export function Stat({ label, value, color, sub }: { label: string; value: string; color?: string; sub?: string }) {
@@ -585,8 +530,6 @@ const styles = StyleSheet.create({
   card: { borderRadius: Radius.lg, padding: Spacing.lg + 4, marginBottom: Spacing.md },
   iconButton: { borderRadius: Radius.pill, alignItems: 'center', justifyContent: 'center' },
   chip: { borderRadius: Radius.pill, paddingHorizontal: 14, paddingVertical: 7, alignSelf: 'flex-start' },
-  row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, paddingVertical: Spacing.md },
-  leading: { alignSelf: 'flex-start', borderRadius: Radius.pill, paddingHorizontal: 10, paddingVertical: 2 },
   button: {
     minHeight: 54,
     borderRadius: Radius.pill,

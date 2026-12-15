@@ -62,15 +62,6 @@ export function durationMin(task: Task): number {
   return Math.max(0, toMinutes(task.end_time) - toMinutes(task.start_time));
 }
 
-export type DayPart = 'morning' | 'afternoon' | 'evening' | 'anytime';
-export function partOf(task: Task): DayPart {
-  if (!task.start_time) return 'anytime';
-  const m = toMinutes(task.start_time);
-  if (m < 12 * 60) return 'morning';
-  if (m < 17 * 60) return 'afternoon';
-  return 'evening';
-}
-
 /** Timed tasks first by start time, then untimed by creation */
 export function sortTasks(a: Task, b: Task): number {
   if (a.start_time && b.start_time) return a.start_time.localeCompare(b.start_time) || a.created_at.localeCompare(b.created_at);
