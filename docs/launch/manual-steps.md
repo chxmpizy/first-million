@@ -223,3 +223,18 @@ npx supabase secrets set REVENUECAT_SECRET_KEY=sk_xxxxxxxx   # RevenueCat → Pr
 - Privacy / Terms rows appear only after Task 16 fills `PRIVACY_URL` / `TERMS_URL`.
 - **Delete account:** Settings → Delete account → read the warning → Delete my account → confirm. The app returns to login. In the SQL Editor, `select count(*) from auth.users where id = '<user id>'` is 0 and every table (`settings`, `tasks`, `checks`, `habit_logs`, `money_entries`, `coach_reviews`, `periods`, `period_goals`, `entitlements`) has no rows for that id. With RevenueCat set up, the customer is gone from the RevenueCat dashboard. Signing in again on the same phone as another user never shows the old user's Plus. After sign-out or deletion no task reminders fire (they carry task titles), the daily reminders are off until set again, and the next account's setup starts blank (no age / income prefill); the language choice stays.
 - Thai: switch language and check the login modes, Settings, profile editor and delete confirmation.
+
+## Publish legal pages (Task 16)
+
+The Privacy Policy and Terms of Use are `docs/legal/privacy.html` and `docs/legal/terms.html`. The app already links to these URLs (`src/lib/consent.ts`):
+
+- Privacy Policy: `https://chxmpizy.github.io/first-million/legal/privacy.html`
+- Terms of Use: `https://chxmpizy.github.io/first-million/legal/terms.html`
+
+1. **Fill in the placeholders** in both pages (search for `[`): your name or business name, a contact email (a dedicated address, not your personal one), the Supabase region (Supabase dashboard → Project Settings → General), and the backup, log and Anthropic retention notes. Remove the `[LAWYER: ...]` notes once answered.
+2. **Decide where to host.** Free GitHub Pages needs the repo `chxmpizy/first-million` to be **public** (private repos need a paid plan). If you do not want the code public, host the two files anywhere static (Netlify, Cloudflare Pages, Vercel, a small separate public repo) and change `PRIVACY_URL` / `TERMS_URL` in `src/lib/consent.ts` and the URLs in `docs/legal/store-privacy.md`.
+3. **GitHub Pages:** merge to `master`, then GitHub → repo Settings → Pages → Source "Deploy from a branch", branch `master`, folder `/docs` → Save. Wait a minute or two. Note: this publishes everything under `docs/` (including `docs/superpowers/` plans and specs and this file); that is fine only if you are happy for them to be public, otherwise use a separate host as in step 2.
+4. **Check on a phone:** open both URLs in mobile Safari and Chrome. Both load, the English / ภาษาไทย buttons jump to each section, Thai text renders, the draft banner shows, and the cross-links between the two pages work. Also open `.../privacy.html#delete-en` (Google Play's account-deletion link).
+5. **Check in the app:** the Privacy / Terms links open from the consent step, the paywall and Settings.
+6. **Lawyer review:** have a Thai lawyer or PDPA service review both pages and `docs/legal/store-privacy.md` (lawful bases, cross-border transfer, minimum age 13+ vs 18+, liability clause). Then remove the "Draft" banners and update the "Last updated" date. If the review changes what users agree to, bump `CONSENT_VERSION` in `src/lib/consent.ts`.
+7. **Store forms:** fill in App Store Connect → App Privacy and Play Console → Data safety exactly as in `docs/legal/store-privacy.md`, and set the Privacy Policy URL (and Terms URL in App Store Connect) on both listings.
